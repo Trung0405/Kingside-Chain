@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
+  m_Name: BishopCardData
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  cardName: The Bishop
+  energyCost: 2
+  attackPower: 6
+  healthPower: 0
+  cardIcon: {fileID: -1839471085026453670, guid: 9f5ace22b0f461d439e006f4d1045894, type: 3}
+  description: "B\u1EAFn tia ph\xE9p thu\u1EADt theo \u0111\u01B0\u1EDDng ch\xE9o
+    t\u1EDBi m\u1EE5c ti\xEAu \u0111\u1EA7u ti\xEAn ch\u1EA1m ph\u1EA3i."
+  cardSuit: 2
+  queenBuffLevel: 1
+  maxNormalBuffLevel: 5
+  attackBonusPerLevel: 2
+  isEvolved: 1
+  evolvedCardName: 
+  evolvedBaseAttack: 0
+  evolvedDescription: 

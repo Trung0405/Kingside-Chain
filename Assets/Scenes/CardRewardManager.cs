@@ -1,0 +1,121 @@
+﻿using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class CardRewardManager : MonoBehaviour
+{
+    public static CardRewardManager Instance;
+
+    [Header("Kho Bài Mẫu Có Thể Rơi Ra Sau Trận")]
+    public List<CardData> allAvailableCards; // Kéo tất cả các file CardData (Tốt, Mã, Tượng, Xe...) vào đây
+
+    [Header("Giao Diện Bảng Chọn 1 Trong 3 Lá Bài")]
+    public GameObject rewardPanel;
+    public Button[] cardOptionButtons;          // 3 nút chọn 3 lá bài
+    public TextMeshProUGUI[] cardTitles;        // 3 ô chữ Tên lá bài
+    public TextMeshProUGUI[] cardDescriptions;  // 3 ô chữ Mô tả chiêu thức
+    public Image[] cardIcons;                   // 3 ảnh minh họa lá bài (nếu có)
+    public Button skipButton;                   // Nút "Bỏ Qua" (Chuẩn game Deckbuilder!)
+
+    private List<CardData> offeredCards = new List<CardData>();
+
+    void Awake()
+    {
+        Instance = this;
+        if (rewardPanel != null) rewardPanel.SetActive(false);
+
+        if (skipButton != null)
+        {
+            skipButton.onClick.RemoveAllListeners();
+            skipButton.onClick.AddListener(OnSkipReward);
+        }
+    }
+
+    // Gọi hàm này ngay sau khi tiêu diệt Vua Địch
+    public void ShowPostBattleCardDraft()
+    {
+        if (allAvailableCards == null || allAvailableCards.Count == 0)
+        {
+            ProceedNext();
+            return;
+        }
+
+        offeredCards.Clear();
+
+        // Xáo trộn ngẫu nhiên kho bài để lấy ra 3 lá khác nhau
+        List<CardData> tempPool = new List<CardData>(allAvailableCards);
+        for (int i = 0; i < tempPool.Count; i++)
+        {
+            CardData temp = tempPool[i];
+            int rand = Random.Range(i, tempPool.Count);
+            tempPool[i] = tempPool[rand];
+            tempPool[rand] = temp;
+        }
+
+        int count = Mathf.Min(3, tempPool.Count, cardOptionButtons.Length);
+        for (int i = 0; i < cardOptionButtons.Length; i++)
+        {
+            if (i < count)
+            {
+                CardData card = tempPool[i];
+                offeredCards.Add(card);
+
+                cardOptionButtons[i].gameObject.SetActive(true);
+                int idx = i;
+                cardOptionButtons[i].onClick.RemoveAllListeners();
+                cardOptionButtons[i].onClick.AddListener(() => OnPickCard(idx));
+
+                if (cardTitles != null && i < cardTitles.Length && cardTitles[i] != null)
+                    cardTitles[i].text = $"{card.cardName}\n<size=70%><color=#00FFFF>(Mana: {card.energyCost} | Công: {card.attackPower})</color></size>";
+
+                if (cardDescriptions != null && i < cardDescriptions.Length && cardDescriptions[i] != null)
+                    cardDescriptions[i].text = card.description;
+
+                if (cardIcons != null && i < cardIcons.Length && cardIcons[i] != null && card.cardIcon != null)
+                    cardIcons[i].sprite = card.cardIcon;
+            }
+            else
+            {
+                cardOptionButtons[i].gameObject.SetActive(false);
+            }
+        }
+
+        if (rewardPanel != null) rewardPanel.SetActive(true);
+    }
+
+    // Khi người chơi chọn 1 lá bài -> Tạo bản sao độc lập (Instantiate) và thêm vào bộ bài!
+    void OnPickCard(int index)
+    {
+        if (index < 0 || index >= offeredCards.Count) return;
+
+        var deck = FindAnyObjectByType<DeckManager>();
+        if (deck != null && deck.masterDeck != null)
+        {
+            // Dùng Instantiate(ScriptableObject) để mỗi lá bài trong bộ bài có thể nâng cấp +1..+5 độc lập ở Cái Đe sau này!
+            CardData newCardCopy = Instantiate(offeredCards[index]);
+            newCardCopy.name = offeredCards[index].cardName;
+            deck.masterDeck.Add(newCardCopy);
+
+            Debug.Log($"<color=lime>[Deckbuilding] Đã thêm lá bài '{newCardCopy.cardName}' vào bộ bài! Tổng bài: {deck.masterDeck.Count}</color>");
+        }
+
+        ProceedNext();
+    }
+
+    // Khi người chơi bấm Bỏ Qua (Không nhận thêm bài để giữ bộ bài tinh gọn)
+    void OnSkipReward()
+    {
+        Debug.Log("<color=yellow>[Deckbuilding] Đã bỏ qua phần thưởng chọn bài.</color>");
+        ProceedNext();
+    }
+
+    void ProceedNext()
+    {
+        if (rewardPanel != null) rewardPanel.SetActive(false);
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.ProceedToNextRound();
+        }
+    }
+}
