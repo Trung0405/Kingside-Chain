@@ -9,6 +9,14 @@ public enum CardSuit
     Rook    // Hệ Xe: Pháo đài càn lướt thẳng, tạo giáp, đại bác
 }
 
+public enum CardRarity
+{
+    Common,     // Thường (Trắng) - Tỷ lệ rơi cao (65%)
+    Rare,       // Hiếm (Xanh Dương) - Tỷ lệ rơi vừa (25%)
+    Epic        // Cực Phẩm (Vàng / Tím) - Gacha nhân phẩm (10%)
+}
+
+
 [CreateAssetMenu(fileName = "NewChessSkillCard", menuName = "Kingside Chain/Chess Skill Card")]
 public class CardData : ScriptableObject
 {
@@ -36,6 +44,10 @@ public class CardData : ScriptableObject
     public string evolvedDescription;     // Hiệu ứng chiêu thức mới sau khi tiến hóa
 
     // Hàm tăng cấp Buff Hậu Thường có khóa trần +5
+
+    [Header("Độ Hiếm Gacha")]
+    public CardRarity rarity = CardRarity.Common;
+
     public bool AddNormalQueenBuff()
     {
         if (queenBuffLevel < maxNormalBuffLevel)

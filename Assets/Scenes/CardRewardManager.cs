@@ -42,23 +42,16 @@ public class CardRewardManager : MonoBehaviour
         }
 
         offeredCards.Clear();
-
-        // Xáo trộn ngẫu nhiên kho bài để lấy ra 3 lá khác nhau
         List<CardData> tempPool = new List<CardData>(allAvailableCards);
-        for (int i = 0; i < tempPool.Count; i++)
-        {
-            CardData temp = tempPool[i];
-            int rand = Random.Range(i, tempPool.Count);
-            tempPool[i] = tempPool[rand];
-            tempPool[rand] = temp;
-        }
 
         int count = Mathf.Min(3, tempPool.Count, cardOptionButtons.Length);
         for (int i = 0; i < cardOptionButtons.Length; i++)
         {
             if (i < count)
             {
-                CardData card = tempPool[i];
+                // Quay Gacha 1 lá bài theo tỷ lệ độ hiếm và loại khỏi pool tạm để 3 ô không bị trùng nhau
+                CardData card = RollGachaCard(tempPool);
+                tempPool.Remove(card);
                 offeredCards.Add(card);
 
                 cardOptionButtons[i].gameObject.SetActive(true);
@@ -66,8 +59,13 @@ public class CardRewardManager : MonoBehaviour
                 cardOptionButtons[i].onClick.RemoveAllListeners();
                 cardOptionButtons[i].onClick.AddListener(() => OnPickCard(idx));
 
+                // Đổi màu tiêu đề Common sang Xám Than đậm (#333333) để nổi bần bật trên nền lá bài trắng!
+                string rarityColor = "#333333";
+                if (card.rarity == CardRarity.Rare) rarityColor = "#0077CC"; // Xanh Dương đậm cho dễ đọc trên nền trắng
+                else if (card.rarity == CardRarity.Epic) rarityColor = "#D48806"; // Vàng Cam đậm sắc nét
+
                 if (cardTitles != null && i < cardTitles.Length && cardTitles[i] != null)
-                    cardTitles[i].text = $"{card.cardName}\n<size=70%><color=#00FFFF>(Mana: {card.energyCost} | Công: {card.attackPower})</color></size>";
+                    cardTitles[i].text = $"<color={rarityColor}>{card.cardName}</color>\n<size=70%><color=#00FFFF>(Mana: {card.energyCost} | Công: {card.attackPower})</color></size>";
 
                 if (cardDescriptions != null && i < cardDescriptions.Length && cardDescriptions[i] != null)
                     cardDescriptions[i].text = card.description;
@@ -83,6 +81,22 @@ public class CardRewardManager : MonoBehaviour
 
         if (rewardPanel != null) rewardPanel.SetActive(true);
     }
+
+    // Hàm phụ trợ: Gacha 1 lá bài ngẫu nhiên theo tỷ lệ độ hiếm
+    CardData RollGachaCard(List<CardData> availablePool)
+    {
+        int roll = Random.Range(0, 100);
+        CardRarity targetRarity = CardRarity.Common;
+
+        if (roll < 10) targetRarity = CardRarity.Epic;        // 10% ra Cực Phẩm
+        else if (roll < 35) targetRarity = CardRarity.Rare;   // 25% ra Hiếm
+
+        List<CardData> matchingCards = availablePool.FindAll(c => c != null && c.rarity == targetRarity);
+        if (matchingCards.Count == 0) matchingCards = availablePool;
+
+        return matchingCards[Random.Range(0, matchingCards.Count)];
+    }
+
 
     // Khi người chơi chọn 1 lá bài -> Tạo bản sao độc lập (Instantiate) và thêm vào bộ bài!
     void OnPickCard(int index)
