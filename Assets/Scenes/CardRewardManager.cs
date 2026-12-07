@@ -35,6 +35,12 @@ public class CardRewardManager : MonoBehaviour
     // Gọi hàm này ngay sau khi tiêu diệt Vua Địch
     public void ShowPostBattleCardDraft()
     {
+        // Tắt ngay bảng xem trước bài cũ (nếu đang dính từ đòn đánh kết liễu cuối cùng)
+        if (CardPreviewManager.Instance != null)
+        {
+            CardPreviewManager.Instance.HidePreview();
+        }
+
         if (allAvailableCards == null || allAvailableCards.Count == 0)
         {
             ProceedNext();
