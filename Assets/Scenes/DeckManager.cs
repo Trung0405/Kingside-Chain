@@ -41,10 +41,19 @@ public class DeckManager : MonoBehaviour
     public TextMeshProUGUI turnCountText; // Kéo ô chữ hiển thị số lượt hành động vào đây
     private int currentTurnCount = 1;     // Khởi đầu trận đấu mặc định luôn là Turn 1
 
+    [Header("Giao Diện Xem Toàn Bộ Bộ Bài (Deck Viewer)")]
+    public GameObject deckViewerPanel;      // Khung nền đen che màn hình khi xem bài
+    public Transform deckViewerContent;     // Khung lưới chứa các lá bài bên trong ScrollView
+    public TextMeshProUGUI deckViewerTitle; // Tiêu đề (VD: "BỘ BÀI HIỆN TẠI (12 LÁ)")
+
+    private List<GameObject> previewCardObjects = new List<GameObject>();
+
     public static bool IsPlayerTurn = true; // Biến tĩnh bọc giáp chuột toàn hệ thống
 
     void Start()
     {
+        if (deckViewerPanel != null) deckViewerPanel.SetActive(false);
+
         InitializeBattleDeck();
     }
 
@@ -352,6 +361,79 @@ public class DeckManager : MonoBehaviour
         drawPile = new List<CardData>(masterDeck);
         ShuffleDeck(drawPile);
         DrawCards(startingHandSize); // Bốc đủ 5 lá đầu trận
+    }
+
+    public void OpenDeckViewer()
+    {
+        if (deckViewerPanel == null || deckViewerContent == null || cardUiPrefab == null) return;
+
+        foreach (GameObject obj in previewCardObjects)
+        {
+            if (obj != null) Destroy(obj);
+        }
+        previewCardObjects.Clear();
+
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.HidePreview();
+
+        if (deckViewerTitle != null)
+        {
+            deckViewerTitle.text = $"BỘ BÀI HIỆN TẠI (<color=#00FFFF>{masterDeck.Count}</color> LÁ) - <size=65%><i>(Bấm vào lá bài để soi chi tiết)</i></size>";
+        }
+
+        foreach (CardData card in masterDeck)
+        {
+            if (card == null) continue;
+
+            GameObject previewObj = Instantiate(cardUiPrefab, deckViewerContent);
+            previewObj.name = $"Preview_{card.cardName}";
+            previewCardObjects.Add(previewObj);
+
+            CardDisplay display = previewObj.GetComponent<CardDisplay>();
+            if (display != null)
+            {
+                display.cardData = card;
+                display.LoadCardData();
+                display.enabled = false;
+            }
+
+            Image cardBg = previewObj.GetComponentInChildren<Image>();
+            if (cardBg != null)
+            {
+                cardBg.color = Color.white;
+                Outline outline = cardBg.gameObject.GetComponent<Outline>();
+                if (outline == null) outline = cardBg.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(1f, 1f, 1f, 0.9f);
+                outline.effectDistance = new Vector2(3f, -3f);
+            }
+
+            // Gắn sự kiện click vào lá bài trong lưới để bật bảng CardPreviewManager
+            Button btn = previewObj.GetComponent<Button>();
+            if (btn == null) btn = previewObj.AddComponent<Button>();
+
+            CardData clickedCard = card;
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() => ShowCardDetailInViewer(clickedCard));
+        }
+
+        deckViewerPanel.SetActive(true);
+    }
+
+    void ShowCardDetailInViewer(CardData card)
+    {
+        if (card == null || CardPreviewManager.Instance == null) return;
+
+        // Kéo bảng CardPreviewManager nổi lên trên cùng của Canvas (đè lên trên DeckViewerPanel)
+        CardPreviewManager.Instance.transform.SetAsLastSibling();
+        CardPreviewManager.Instance.ShowPreview(card);
+    }
+
+    public void CloseDeckViewer()
+    {
+        if (deckViewerPanel != null) deckViewerPanel.SetActive(false);
+
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.HidePreview();
     }
 
 }
