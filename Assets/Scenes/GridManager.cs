@@ -12,7 +12,8 @@ public class GridManager : MonoBehaviour
     public TextMeshProUGUI roundDisplayText;
 
     // CHỈNH LẠI RIÊNG ĐOẠN PROPERTY CURRENTROUND CỦA TRUNG:
-    [SerializeField] private int currentRound = 1;
+    [SerializeField] 
+    public int currentRound = 1;
 
     // CHÈN THÊM BIẾN NÀY VÀO TRONG CLASS GridManager
     private TileData selectedKingTile = null; // Lưu ô cờ đang chứa Vua Ta được chọn
@@ -607,17 +608,6 @@ public class GridManager : MonoBehaviour
     }
 
     // HÀM XỬ LÝ KHI HẠ GỤC VUA ĐỊCH (THẮNG ROUND)
-    public void OnBattleVictory()
-    {
-        var deck = FindAnyObjectByType<DeckManager>();
-        if (deck != null && deck.turnNotificationText != null)
-        {
-            deck.turnNotificationText.text = "<color=#FFD700>CHIẾN THẮNG! CHỌN 1 LÁ BÀI MỚI</color>";
-        }
-
-        DeckManager.IsPlayerTurn = false;
-        Invoke(nameof(OpenPostBattleDraft), 1.2f);
-    }
 
     void OpenPostBattleDraft()
     {
@@ -704,6 +694,58 @@ public class GridManager : MonoBehaviour
         }
 
         Debug.Log("<color=yellow>[New Run] Đã reset toàn bộ trận đấu về lại Round 1!</color>");
+    }
+
+        public void OnBattleVictory()
+    {
+        // 1. Vàng cơ bản cố định mỗi trận thắng
+        int baseGold = 25;
+
+        // 2. Kiểm tra Bonus 1: DIỆT SẠCH QUÂN ĐỊCH (Full Clear)
+        int remainingEnemies = 0;
+        if (gridMatrix != null)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    if (gridMatrix[x, y] == null) continue;
+                    TileData tile = gridMatrix[x, y].GetComponent<TileData>();
+                    if (tile != null && tile.currentFaction == PieceFaction.Enemy && tile.currentPiece != PieceType.None)
+                    {
+                        remainingEnemies++;
+                    }
+                }
+            }
+        }
+        int clearBonus = (remainingEnemies == 0) ? 20 : 0; // Quét sạch 100% địch thưởng +20 Vàng!
+
+        // 3. Kiểm tra Bonus 2: THẮNG CÀNG SỚM CÀNG NHIỀU TIỀN (Dựa trên Lượt hiện tại: Lượt 1 -> +20, Lượt 2 -> +15, Lượt 3 -> +10, Lượt 4 -> +5)
+        var deck = FindAnyObjectByType<DeckManager>();
+        int turnsUsed = (deck != null) ? deck.currentTurnCount : 5;
+        int speedBonus = Mathf.Max(0, (5 - turnsUsed) * 5);
+
+        int totalRewardGold = baseGold + clearBonus + speedBonus;
+
+        if (GoldManager.Instance != null)
+        {
+            GoldManager.Instance.AddGold(totalRewardGold);
+        }
+
+        // Tạo chuỗi hiển thị chi tiết các khoản thưởng lên màn hình
+        string bonusDetail = $"Cơ bản: +{baseGold}";
+        if (clearBonus > 0) bonusDetail += $" | Diệt sạch: +{clearBonus}";
+        if (speedBonus > 0) bonusDetail += $" | Tốc chiến: +{speedBonus}";
+
+        if (deck != null && deck.turnNotificationText != null)
+        {
+            deck.turnNotificationText.text = $"<color=#FFD700>CHIẾN THẮNG! +{totalRewardGold} VÀNG</color>\n<size=65%><color=#00FFFF>({bonusDetail})</color></size>";
+        }
+
+        Debug.Log($"<color=#FFD700>[Thưởng Chiến Thắng] Tổng +{totalRewardGold} Vàng ({bonusDetail})</color>");
+
+        DeckManager.IsPlayerTurn = false;
+        Invoke(nameof(OpenPostBattleDraft), 1.8f); // Tăng lên 1.8s để người chơi kịp đọc rõ bảng cộng Vàng bonus!
     }
 
 

@@ -39,7 +39,7 @@ public class DeckManager : MonoBehaviour
 
     [Header("Bộ Đếm Lượt Trận Đấu (Turn Counter)")]
     public TextMeshProUGUI turnCountText; // Kéo ô chữ hiển thị số lượt hành động vào đây
-    private int currentTurnCount = 1;     // Khởi đầu trận đấu mặc định luôn là Turn 1
+    public int currentTurnCount = 1;     // Khởi đầu trận đấu mặc định luôn là Turn 1
 
     [Header("Giao Diện Xem Toàn Bộ Bộ Bài (Deck Viewer)")]
     public GameObject deckViewerPanel;      // Khung nền đen che màn hình khi xem bài
