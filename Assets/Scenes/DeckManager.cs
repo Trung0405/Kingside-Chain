@@ -50,6 +50,17 @@ public class DeckManager : MonoBehaviour
 
     public static bool IsPlayerTurn = true; // Biến tĩnh bọc giáp chuột toàn hệ thống
 
+    [Header("Hệ Thống Vé Nâng Cấp & Xóa Bài (Dùng Trong Deck Viewer)")]
+    public int upgradeCharges = 1;          // Đầu game tặng sẵn 1 lượt Nâng Cấp (+1)
+    public int removeCharges = 1;           // Đầu game tặng sẵn 1 lượt Xóa Bài
+    public Button viewerUpgradeButton;      // Kéo nút "Nâng Cấp" trong DeckViewerPanel vào đây
+    public TextMeshProUGUI upgradeBtnText;  // Chữ trên nút Nâng Cấp
+    public Button viewerRemoveButton;       // Kéo nút "Xóa Bài" trong DeckViewerPanel vào đây
+    public TextMeshProUGUI removeBtnText;   // Chữ trên nút Xóa Bài
+    public TextMeshProUGUI chargeCounterText; // Kéo ô chữ hiển thị số Vé vào đây
+
+    private CardData currentlySelectedViewerCard; // Lưu lá bài đang được bấm chọn trong Viewer
+
     void Start()
     {
         if (deckViewerPanel != null) deckViewerPanel.SetActive(false);
@@ -62,6 +73,12 @@ public class DeckManager : MonoBehaviour
         if (drawPileImageRt != null)
         {
             drawPileImageRt.localScale = Vector3.Lerp(drawPileImageRt.localScale, Vector3.one, Time.deltaTime * 12f);
+        }
+
+        // Cập nhật liên tục số Vé Nâng Cấp & Xóa Bài mỗi khi DeckViewerPanel đang mở
+        if (deckViewerPanel != null && deckViewerPanel.activeSelf && chargeCounterText != null)
+        {
+            chargeCounterText.text = $"Vé Nâng Cấp: <color=#FFD700>{upgradeCharges}</color>   |   Vé Xóa Bài: <color=#FF6B6B>{removeCharges}</color>";
         }
     }
 
@@ -434,6 +451,217 @@ public class DeckManager : MonoBehaviour
 
         if (CardPreviewManager.Instance != null)
             CardPreviewManager.Instance.HidePreview();
+    }
+
+    // 2. MỞ XEM MỘ BÀI ĐÃ ĐÁNH (Gắn vào chồng bài bỏ góc phải)
+    public void OpenDiscardPileViewer()
+    {
+        ShowCardListInViewer(discardPile, "MỘ BÀI ĐÃ DÙNG");
+    }
+
+    // 3. HÀM DÙNG CHUNG HIỂN THỊ DANH SÁCH BÀI LÊN LƯỚI VIEWER
+    void ShowCardListInViewer(List<CardData> targetList, string titleName)
+    {
+        if (deckViewerPanel == null || deckViewerContent == null || cardUiPrefab == null || targetList == null) return;
+
+        foreach (GameObject obj in previewCardObjects)
+        {
+            if (obj != null) Destroy(obj);
+        }
+        previewCardObjects.Clear();
+
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.HidePreview();
+
+        if (deckViewerTitle != null)
+        {
+            if (targetList.Count == 0)
+            {
+                deckViewerTitle.text = $"{titleName} (<color=#FFD700>0 LÁ - ĐANG TRỐNG</color>)";
+            }
+            else
+            {
+                deckViewerTitle.text = $"{titleName} (<color=#00FFFF>{targetList.Count}</color> LÁ) - <size=65%><i>(Bấm vào lá bài để soi chi tiết)</i></size>";
+            }
+        }
+
+        foreach (CardData card in targetList)
+        {
+            if (card == null) continue;
+
+            GameObject previewObj = Instantiate(cardUiPrefab, deckViewerContent);
+            previewObj.name = $"Preview_{card.cardName}";
+            previewCardObjects.Add(previewObj);
+
+            CardDisplay display = previewObj.GetComponent<CardDisplay>();
+            if (display != null)
+            {
+                display.cardData = card;
+                display.LoadCardData();
+                display.enabled = false;
+            }
+
+            Image cardBg = previewObj.GetComponentInChildren<Image>();
+            if (cardBg != null)
+            {
+                cardBg.color = Color.white;
+                Outline outline = cardBg.gameObject.GetComponent<Outline>();
+                if (outline == null) outline = cardBg.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(1f, 1f, 1f, 0.9f);
+                outline.effectDistance = new Vector2(3f, -3f);
+            }
+
+            Button btn = previewObj.GetComponent<Button>();
+            if (btn == null) btn = previewObj.AddComponent<Button>();
+
+            CardData clickedCard = card;
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() => ShowCardDetailInViewer(clickedCard));
+        }
+
+        deckViewerPanel.SetActive(true);
+    }
+
+    // 3. HÀM DÙNG CHUNG HIỂN THỊ DANH SÁCH BÀI LÊN LƯỚI VIEWER
+    void ShowCardListInViewer(List<CardData> targetList, string titleName, bool allowModify)
+    {
+        if (deckViewerPanel == null || deckViewerContent == null || cardUiPrefab == null || targetList == null) return;
+
+        foreach (GameObject obj in previewCardObjects)
+        {
+            if (obj != null) Destroy(obj);
+        }
+        previewCardObjects.Clear();
+
+        currentlySelectedViewerCard = null;
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.HidePreview();
+
+        // Cập nhật trạng thái 2 nút Nâng Cấp / Xóa Bài
+        UpdateViewerActionButtons(allowModify);
+
+        if (deckViewerTitle != null)
+        {
+            if (targetList.Count == 0)
+                deckViewerTitle.text = $"{titleName} (<color=#FFD700>0 LÁ - ĐANG TRỐNG</color>)";
+            else
+                deckViewerTitle.text = $"{titleName} (<color=#00FFFF>{targetList.Count}</color> LÁ) - <size=65%><i>(Bấm vào lá bài để chọn)</i></size>";
+        }
+
+        foreach (CardData card in targetList)
+        {
+            if (card == null) continue;
+
+            GameObject previewObj = Instantiate(cardUiPrefab, deckViewerContent);
+            previewObj.name = $"Preview_{card.cardName}";
+            previewCardObjects.Add(previewObj);
+
+            CardDisplay display = previewObj.GetComponent<CardDisplay>();
+            if (display != null)
+            {
+                display.cardData = card;
+                display.LoadCardData();
+                display.enabled = false;
+            }
+
+            Image cardBg = previewObj.GetComponentInChildren<Image>();
+            if (cardBg != null)
+            {
+                cardBg.color = Color.white;
+                Outline outline = cardBg.gameObject.GetComponent<Outline>();
+                if (outline == null) outline = cardBg.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(1f, 1f, 1f, 0.9f);
+                outline.effectDistance = new Vector2(3f, -3f);
+            }
+
+            Button btn = previewObj.GetComponent<Button>();
+            if (btn == null) btn = previewObj.AddComponent<Button>();
+
+            CardData clickedCard = card;
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() => SelectCardInViewer(clickedCard, allowModify));
+        }
+
+        deckViewerPanel.SetActive(true);
+    }
+
+    // CHỌN 1 LÁ BÀI TRONG LƯỚI ĐỂ SOI CHI TIẾT & KÍCH HOẠT NÚT NÂNG CẤP / XÓA
+    void SelectCardInViewer(CardData card, bool allowModify)
+    {
+        if (card == null) return;
+        currentlySelectedViewerCard = card;
+
+        if (CardPreviewManager.Instance != null)
+        {
+            CardPreviewManager.Instance.ShowPreview(card);
+        }
+
+        UpdateViewerActionButtons(allowModify);
+    }
+
+    // CẬP NHẬT GIAO DIỆN & KHÓA/MỞ 2 NÚT NÂNG CẤP - XÓA BÀI
+    void UpdateViewerActionButtons(bool allowModify)
+    {
+        if (chargeCounterText != null)
+        {
+            chargeCounterText.gameObject.SetActive(allowModify);
+            chargeCounterText.text = $"Vé Nâng Cấp: <color=#FFD700>{upgradeCharges}</color>   |   Vé Xóa Bài: <color=#FF6B6B>{removeCharges}</color>";
+        }
+
+        if (viewerUpgradeButton != null)
+        {
+            viewerUpgradeButton.gameObject.SetActive(allowModify);
+            bool canUpgrade = allowModify && (currentlySelectedViewerCard != null) && (upgradeCharges > 0) &&
+                              (currentlySelectedViewerCard.queenBuffLevel < currentlySelectedViewerCard.maxNormalBuffLevel);
+            viewerUpgradeButton.interactable = canUpgrade;
+            if (upgradeBtnText != null) upgradeBtnText.text = "Upgrade (+1)";
+        }
+
+        if (viewerRemoveButton != null)
+        {
+            viewerRemoveButton.gameObject.SetActive(allowModify);
+            bool canRemove = allowModify && (currentlySelectedViewerCard != null) && (removeCharges > 0) && (masterDeck.Count > 5);
+            viewerRemoveButton.interactable = canRemove;
+            if (removeBtnText != null) removeBtnText.text = "Remove";
+        }
+    }
+
+
+    // HÀM GẮN VÀO NÚT "NÂNG CẤP" TRONG DECK VIEWER
+    public void OnClickUpgradeSelectedCard()
+    {
+        if (currentlySelectedViewerCard == null || upgradeCharges <= 0) return;
+        if (currentlySelectedViewerCard.queenBuffLevel >= currentlySelectedViewerCard.maxNormalBuffLevel) return;
+
+        upgradeCharges--;
+        currentlySelectedViewerCard.AddNormalQueenBuff();
+
+        // Cập nhật lại thẻ xem trước bên phải & làm mới lưới Deck Viewer
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.ShowPreview(currentlySelectedViewerCard);
+
+        CardData keepSelected = currentlySelectedViewerCard;
+        OpenDeckViewer();
+        SelectCardInViewer(keepSelected, true);
+    }
+
+    // HÀM GẮN VÀO NÚT "XÓA BÀI" TRONG DECK VIEWER
+    public void OnClickRemoveSelectedCard()
+    {
+        if (currentlySelectedViewerCard == null || removeCharges <= 0 || masterDeck.Count <= 5) return;
+
+        removeCharges--;
+        masterDeck.Remove(currentlySelectedViewerCard);
+        drawPile.Remove(currentlySelectedViewerCard); // Xóa luôn khỏi chồng bài rút nếu đang nằm trong đó
+
+        if (drawPileCountText != null)
+            drawPileCountText.text = drawPile.Count.ToString();
+
+        currentlySelectedViewerCard = null;
+        if (CardPreviewManager.Instance != null)
+            CardPreviewManager.Instance.HidePreview();
+
+        OpenDeckViewer();
     }
 
 }
