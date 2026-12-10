@@ -61,11 +61,45 @@ public class DeckManager : MonoBehaviour
 
     private CardData currentlySelectedViewerCard; // Lưu lá bài đang được bấm chọn trong Viewer
 
+    private List<CardData> initialDeckTemplate = null;
+
     void Start()
     {
         if (deckViewerPanel != null) deckViewerPanel.SetActive(false);
 
+        // Chỉ lưu khuôn mẫu 12 lá gốc đúng 1 lần duy nhất lúc mới mở game
+        if (initialDeckTemplate == null)
+        {
+            initialDeckTemplate = new List<CardData>(masterDeck);
+        }
+
+        // Tạo 12 bản sao độc lập (cấp 0) trên RAM
+        ResetDeckToDefault();
+
+        if (deckViewerPanel != null) deckViewerPanel.SetActive(false);
+
         InitializeBattleDeck();
+    }
+
+    public void ResetDeckToDefault()
+    {
+        masterDeck.Clear();
+
+        for (int i = 0; i < initialDeckTemplate.Count; i++)
+        {
+            if (initialDeckTemplate[i] != null)
+            {
+                CardData freshCopy = Instantiate(initialDeckTemplate[i]);
+                freshCopy.name = initialDeckTemplate[i].name;
+                freshCopy.queenBuffLevel = 0;
+                freshCopy.isEvolved = false;
+                masterDeck.Add(freshCopy);
+            }
+        }
+
+        // Đặt lại luôn số Vé Nâng Cấp & Xóa Bài về 1
+        upgradeCharges = 1;
+        removeCharges = 1;
     }
 
     void Update()
@@ -380,60 +414,9 @@ public class DeckManager : MonoBehaviour
         DrawCards(startingHandSize); // Bốc đủ 5 lá đầu trận
     }
 
-    public void OpenDeckViewer()
+  public void OpenDeckViewer()
     {
-        if (deckViewerPanel == null || deckViewerContent == null || cardUiPrefab == null) return;
-
-        foreach (GameObject obj in previewCardObjects)
-        {
-            if (obj != null) Destroy(obj);
-        }
-        previewCardObjects.Clear();
-
-        if (CardPreviewManager.Instance != null)
-            CardPreviewManager.Instance.HidePreview();
-
-        if (deckViewerTitle != null)
-        {
-            deckViewerTitle.text = $"BỘ BÀI HIỆN TẠI (<color=#00FFFF>{masterDeck.Count}</color> LÁ) - <size=65%><i>(Bấm vào lá bài để soi chi tiết)</i></size>";
-        }
-
-        foreach (CardData card in masterDeck)
-        {
-            if (card == null) continue;
-
-            GameObject previewObj = Instantiate(cardUiPrefab, deckViewerContent);
-            previewObj.name = $"Preview_{card.cardName}";
-            previewCardObjects.Add(previewObj);
-
-            CardDisplay display = previewObj.GetComponent<CardDisplay>();
-            if (display != null)
-            {
-                display.cardData = card;
-                display.LoadCardData();
-                display.enabled = false;
-            }
-
-            Image cardBg = previewObj.GetComponentInChildren<Image>();
-            if (cardBg != null)
-            {
-                cardBg.color = Color.white;
-                Outline outline = cardBg.gameObject.GetComponent<Outline>();
-                if (outline == null) outline = cardBg.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(1f, 1f, 1f, 0.9f);
-                outline.effectDistance = new Vector2(3f, -3f);
-            }
-
-            // Gắn sự kiện click vào lá bài trong lưới để bật bảng CardPreviewManager
-            Button btn = previewObj.GetComponent<Button>();
-            if (btn == null) btn = previewObj.AddComponent<Button>();
-
-            CardData clickedCard = card;
-            btn.onClick.RemoveAllListeners();
-            btn.onClick.AddListener(() => ShowCardDetailInViewer(clickedCard));
-        }
-
-        deckViewerPanel.SetActive(true);
+        ShowCardListInViewer(masterDeck, "BỘ BÀI HIỆN TẠI", true);
     }
 
     void ShowCardDetailInViewer(CardData card)
@@ -522,7 +505,7 @@ public class DeckManager : MonoBehaviour
         deckViewerPanel.SetActive(true);
     }
 
-    // 3. HÀM DÙNG CHUNG HIỂN THỊ DANH SÁCH BÀI LÊN LƯỚI VIEWER
+    // 3. HÀM DÙNG CHUNG HIỂN THỊ DANH SÁCH BÀI & KÍCH HOẠT NÚT NÂNG CẤP / XÓA
     void ShowCardListInViewer(List<CardData> targetList, string titleName, bool allowModify)
     {
         if (deckViewerPanel == null || deckViewerContent == null || cardUiPrefab == null || targetList == null) return;
@@ -537,7 +520,6 @@ public class DeckManager : MonoBehaviour
         if (CardPreviewManager.Instance != null)
             CardPreviewManager.Instance.HidePreview();
 
-        // Cập nhật trạng thái 2 nút Nâng Cấp / Xóa Bài
         UpdateViewerActionButtons(allowModify);
 
         if (deckViewerTitle != null)
@@ -663,5 +645,6 @@ public class DeckManager : MonoBehaviour
 
         OpenDeckViewer();
     }
+
 
 }

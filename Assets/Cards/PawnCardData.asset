@@ -20,10 +20,11 @@ MonoBehaviour:
   description: "Vua vung ki\u1EBFm ch\xE9m 1 k\u1EBB \u0111\u1ECBch \u1EDF \xF4 li\u1EC1n
     k\u1EC1."
   cardSuit: 0
-  queenBuffLevel: 4
+  queenBuffLevel: 0
   maxNormalBuffLevel: 5
   attackBonusPerLevel: 2
   isEvolved: 0
   evolvedCardName: 
   evolvedBaseAttack: 0
   evolvedDescription: 
+  rarity: 0

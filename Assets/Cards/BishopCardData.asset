@@ -20,10 +20,11 @@ MonoBehaviour:
   description: "B\u1EAFn tia ph\xE9p thu\u1EADt theo \u0111\u01B0\u1EDDng ch\xE9o
     t\u1EDBi m\u1EE5c ti\xEAu \u0111\u1EA7u ti\xEAn ch\u1EA1m ph\u1EA3i."
   cardSuit: 2
-  queenBuffLevel: 1
+  queenBuffLevel: 0
   maxNormalBuffLevel: 5
   attackBonusPerLevel: 2
-  isEvolved: 1
+  isEvolved: 0
   evolvedCardName: 
   evolvedBaseAttack: 0
   evolvedDescription: 
+  rarity: 0

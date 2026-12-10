@@ -15,6 +15,10 @@ public class GridManager : MonoBehaviour
     [SerializeField] 
     public int currentRound = 1;
 
+    [Header("Chỉ Số Máu Xuyên Suốt Của Vua Ta")]
+    public int maxPlayerKingHP = 30;
+    public int savedPlayerKingHP = 30;
+
     // CHÈN THÊM BIẾN NÀY VÀO TRONG CLASS GridManager
     private TileData selectedKingTile = null; // Lưu ô cờ đang chứa Vua Ta được chọn
 
@@ -623,6 +627,24 @@ public class GridManager : MonoBehaviour
 
     public void ProceedToNextRound()
     {
+        // 1. Lưu lại lượng máu hiện tại của Vua Ta trước khi sang Round mới
+        if (gridMatrix != null)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    if (gridMatrix[x, y] == null) continue;
+                    TileData t = gridMatrix[x, y].GetComponent<TileData>();
+                    if (t != null && t.currentFaction == PieceFaction.Player && t.currentPiece == PieceType.King)
+                    {
+                        savedPlayerKingHP = t.currentPieceHP;
+                        break;
+                    }
+                }
+            }
+        }
+
         NextRound(); // Tăng currentRound, tự phình map nếu chạm mốc và sinh lại đội hình mới!
 
         var deck = FindAnyObjectByType<DeckManager>();
@@ -660,26 +682,24 @@ public class GridManager : MonoBehaviour
 
     void RestartRunFromRoundOne()
     {
-        // 1. Đưa tiến trình Campaign về lại Round 1 (bàn cờ 8x8 tiêu chuẩn)
+        // 1. Hồi đầy chỉ số gốc TRƯỚC khi dựng lại bàn cờ (để Vua Ta sinh ra có đủ 30 HP)
         currentRound = 1;
+        savedPlayerKingHP = maxPlayerKingHP;
+        if (GoldManager.Instance != null)
+        {
+            GoldManager.Instance.ResetGoldForNewRun();
+        }
+
         RebuildGridMidGame();
         UpdateRoundUI();
 
-        // 2. Xáo lại toàn bộ bộ bài gốc (reset luôn Buff Hậu về 0) và rút lại 5 lá đầu trận
+        // 2. Reset toàn bộ bộ bài về 12 lá gốc (cấp 0), đặt lại lượt và rút 5 lá mới
         var deck = FindAnyObjectByType<DeckManager>();
         if (deck != null)
         {
-            // Hủy sạch bài cũ đang cầm trên tay trước khi khởi tạo lại
-            foreach (Transform child in deck.cardHandParent)
-            {
-                Destroy(child.gameObject);
-            }
-            deck.SendMessage("InitializeBattleDeck", SendMessageOptions.DontRequireReceiver);
-
-            // >>> ĐẶT LẠI LƯỢT VỀ 1 KHI CHƠI LẠI TỪ ROUND 1 <<<
+            deck.ResetDeckToDefault(); // Xóa bài mới, reset nâng cấp về 0 và trả lại 1/1 Vé
             deck.ResetTurnCounter();
-            deck.StartNewRoundDeck();
-
+            deck.StartNewRoundDeck();  // Dọn tay bài cũ, xáo lại 12 lá gốc và bốc 5 lá mới
 
             if (deck.turnNotificationText != null)
             {
@@ -696,7 +716,8 @@ public class GridManager : MonoBehaviour
         Debug.Log("<color=yellow>[New Run] Đã reset toàn bộ trận đấu về lại Round 1!</color>");
     }
 
-        public void OnBattleVictory()
+
+    public void OnBattleVictory()
     {
         // 1. Vàng cơ bản cố định mỗi trận thắng
         int baseGold = 25;

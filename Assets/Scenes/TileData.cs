@@ -244,7 +244,7 @@ public class TileData : MonoBehaviour
     }
 
     // 2. HÀM SINH CHỮ MÁU NỔI TO RÕ NGAY TRÊN ĐỈNH KHỐI TRỤ (KHÔNG BỊ THU NHỎ THEO KHỐI TRỤ)
-    void SetupPieceHealth(PieceType type, PieceFaction faction)
+    public void SetupPieceHealth(PieceType type, PieceFaction faction)
     {
         if (pieceHpText != null)
         {
@@ -258,25 +258,47 @@ public class TileData : MonoBehaviour
             return;
         }
 
-        currentPieceHP = (type == PieceType.King) ? 30 : 10;
+        // Nếu là Vua Ta (Player King) thì lấy máu đã lưu từ GridManager, còn lại giữ nguyên 30 / 10
+        if (type == PieceType.King && faction == PieceFaction.Player && GridManager.Instance != null)
+        {
+            currentPieceHP = GridManager.Instance.savedPlayerKingHP;
+        }
+        else
+        {
+            currentPieceHP = (type == PieceType.King) ? 30 : 10;
+        }
 
         GameObject hpGo = new GameObject("PieceHPText", typeof(TextMeshPro));
-        // Đặt tọa độ theo thế giới (World Space) ngay trên đỉnh đầu khối trụ (Y = 1.15f)
         hpGo.transform.position = this.transform.position + new Vector3(0f, 1.15f, 0f);
-        hpGo.transform.rotation = Quaternion.Euler(55f, 0f, 0f); // Nghiêng mặt chữ hướng thẳng về Camera
-        hpGo.transform.SetParent(this.transform, true); // Giữ nguyên tỷ lệ chuẩn không bị méo theo ô cờ
+        hpGo.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+        hpGo.transform.SetParent(this.transform, true);
 
         pieceHpText = hpGo.GetComponent<TextMeshPro>();
         pieceHpText.alignment = TextAlignmentOptions.Center;
         pieceHpText.fontSize = 6f;
         pieceHpText.fontStyle = FontStyles.Bold;
-        pieceHpText.color = Color.white; // Màu trắng viền nổi bật rõ nhất trên mọi nền
+        pieceHpText.color = Color.white;
         pieceHpText.text = $"♥ {currentPieceHP}";
+    }
+
+    // Hàm tiện ích để cập nhật ngay chữ máu trên đầu (dùng khi hồi máu ở Cửa Hàng Thương Nhân)
+    public void UpdateHealthVisual()
+    {
+        if (pieceHpText != null)
+        {
+            pieceHpText.text = $"♥ {currentPieceHP}";
+        }
     }
 
 
     public void TakeDamage(int damageAmount)
     {
+        // >>> ĐỒNG BỘ NGAY LẬP TỨC MÁU VUA TA VÀO GRIDMANAGER MỖI KHI MẤT MÁU <<<
+        if (currentPiece == PieceType.King && currentFaction == PieceFaction.Player && GridManager.Instance != null)
+        {
+            GridManager.Instance.savedPlayerKingHP = Mathf.Max(0, currentPieceHP);
+        }
+
         if (currentPiece == PieceType.None || currentFaction == PieceFaction.Neutral) return;
 
         currentPieceHP -= damageAmount;
