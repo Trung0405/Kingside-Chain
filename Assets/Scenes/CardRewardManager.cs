@@ -133,7 +133,20 @@ public class CardRewardManager : MonoBehaviour
     void ProceedNext()
     {
         if (rewardPanel != null) rewardPanel.SetActive(false);
-        if (GridManager.Instance != null)
+
+        // Nếu đang mở Gói Pack mua ở trong Cửa Hàng -> Quay lại Cửa Hàng để mua tiếp!
+        if (MerchantShopManager.Instance != null && MerchantShopManager.Instance.isOpeningPackFromShop)
+        {
+            MerchantShopManager.Instance.ReturnToShopAfterPack();
+            return;
+        }
+
+        // Cứ mỗi 5 Round (Round 5, 10, 15...) thì mở Cửa Hàng Thương Nhân!
+        if (GridManager.Instance != null && GridManager.Instance.currentRound % 5 == 0 && MerchantShopManager.Instance != null)
+        {
+            MerchantShopManager.Instance.OpenMerchantShop();
+        }
+        else if (GridManager.Instance != null)
         {
             GridManager.Instance.ProceedToNextRound();
         }
