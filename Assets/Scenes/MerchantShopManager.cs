@@ -10,35 +10,35 @@ public class MerchantShopManager : MonoBehaviour
     public GameObject shopPanel;
     public TextMeshProUGUI shopStatusText;
 
-    [Header("4 Ô Hàng Hóa Trong Shop (Giá 70 - 80 Vàng)")]
-    public Button packBtn;                  // Ô 1: Gói Bài 1 Chọn 3
-    public TextMeshProUGUI packBtnText;
+    [Header("Cột Trái Trên: 3 Gói Pack (70 - 80 Vàng)")]
+    public Button[] packButtons;            // Kéo 3 nút Pack vào đây (Size = 3)
+    public TextMeshProUGUI[] packBtnTexts;  // Kéo 3 ô chữ của 3 nút Pack vào đây (Size = 3)
 
-    public Button removeChargeBtn;          // Ô 2: +1 Vé Xóa Bài
+    [Header("Cột Trái Dưới: Dịch Vụ & Hồi Phục")]
+    public Button removeChargeBtn;          // +1 Vé Xóa Bài
     public TextMeshProUGUI removeBtnText;
 
-    public Button upgradeChargeBtn;         // Ô 3: +1 Vé Nâng Cấp
+    public Button upgradeChargeBtn;         // +1 Vé Nâng Cấp
     public TextMeshProUGUI upgradeBtnText;
 
-    public Button royalHealBtn;             // Ô 4: Chúc Phúc Hoàng Gia (+10 HP Vua)
+    public Button royalHealBtn;             // Chúc Phúc Hoàng Gia (+10 HP)
     public TextMeshProUGUI healBtnText;
 
-    [Header("Nút Chức Năng Dưới Đáy Shop")]
     public Button rerollShopBtn;            // Nút Reset Cửa Hàng (Tăng giá dần)
     public TextMeshProUGUI rerollBtnText;
-    public Button showDeckBtn;              // Nút mở Deck Viewer để xài vé ngay
-    public Button leaveShopBtn;             // Nút Rời Shop -> Sang Round mới
+
+    [Header("Góc Dưới Bên Phải: Điều Hướng")]
+    public Button showDeckBtn;              // Nút "Xem Deck"
+    public Button leaveShopBtn;             // Nút "Cút" (Rời Shop -> Round mới)
 
     [HideInInspector]
-    public bool isOpeningPackFromShop = false; // Cờ đánh dấu đang mở Gói Bài mua từ Shop
+    public bool isOpeningPackFromShop = false;
 
-    // Giá hiện tại của 4 món (Dao động quanh 70 - 80 Vàng mỗi lần mở/reset)
-    private int pricePack = 70;
+    private int[] packPrices = new int[3] { 70, 75, 80 };
     private int priceRemove = 75;
     private int priceUpgrade = 80;
     private int priceHeal = 70;
 
-    // Chi phí Reset cửa hàng: Bắt đầu 15 Vàng, mỗi lần bấm tăng thêm +15 Vàng
     private int baseRerollCost = 15;
     private int rerollStep = 15;
     private int currentRerollCount = 0;
@@ -48,7 +48,18 @@ public class MerchantShopManager : MonoBehaviour
         Instance = this;
         if (shopPanel != null) shopPanel.SetActive(false);
 
-        if (packBtn != null) packBtn.onClick.AddListener(OnBuyCardPack);
+        // Gắn sự kiện cho 3 gói Pack ở Cột Trái Trên
+        if (packButtons != null)
+        {
+            for (int i = 0; i < packButtons.Length; i++)
+            {
+                if (packButtons[i] == null) continue;
+                int index = i;
+                packButtons[i].onClick.RemoveAllListeners();
+                packButtons[i].onClick.AddListener(() => OnBuyCardPack(index));
+            }
+        }
+
         if (removeChargeBtn != null) removeChargeBtn.onClick.AddListener(OnBuyRemoveCharge);
         if (upgradeChargeBtn != null) upgradeChargeBtn.onClick.AddListener(OnBuyUpgradeCharge);
         if (royalHealBtn != null) royalHealBtn.onClick.AddListener(OnBuyRoyalHeal);
@@ -65,7 +76,6 @@ public class MerchantShopManager : MonoBehaviour
         }
     }
 
-    // MỞ CỬA HÀNG MỚI (Mỗi 5 Round) -> Reset số lần Reroll về 0
     public void OpenMerchantShop()
     {
         currentRerollCount = 0;
@@ -79,10 +89,9 @@ public class MerchantShopManager : MonoBehaviour
         }
 
         KeepPopupsOnTop();
-        SetStatus("Thương Nhân Hoàng Gia đã tới! Hãy chọn vật phẩm cường hóa.");
+        SetStatus("Thương Nhân Hoàng Gia đã tới! Mời Đức Vua chọn đồ.");
     }
 
-    // QUAY LẠI CỬA HÀNG SAU KHI MỞ XONG GÓI BÀI MUA TRONG SHOP
     public void ReturnToShopAfterPack()
     {
         isOpeningPackFromShop = false;
@@ -92,7 +101,7 @@ public class MerchantShopManager : MonoBehaviour
             shopPanel.SetActive(true);
         }
         KeepPopupsOnTop();
-        SetStatus("<color=#00FFFF>Đã thêm bài mới từ Gói Pack! Ngài muốn mua gì nữa không?</color>");
+        SetStatus("<color=#00FFFF>Đã mở xong Gói Pack! Ngài muốn mua thêm gì nữa không?</color>");
     }
 
     void KeepPopupsOnTop()
@@ -104,15 +113,24 @@ public class MerchantShopManager : MonoBehaviour
             CardPreviewManager.Instance.transform.SetAsLastSibling();
     }
 
-    // LÀM MỚI 4 MÓN HÀNG & RANDOM GIÁ XUNG QUANH 70 - 80 VÀNG
     void RestockShopItems()
     {
-        pricePack = Random.Range(14, 17) * 5;     // 70, 75 hoặc 80 Vàng
-        priceRemove = Random.Range(14, 17) * 5;   // 70, 75 hoặc 80 Vàng
-        priceUpgrade = Random.Range(15, 17) * 5;  // 75 hoặc 80 Vàng
-        priceHeal = Random.Range(14, 16) * 5;     // 70 hoặc 75 Vàng
+        // Random giá 70, 75 hoặc 80 Vàng cho từng gói trong 3 gói Pack
+        if (packButtons != null)
+        {
+            for (int i = 0; i < packButtons.Length; i++)
+            {
+                if (i < packPrices.Length)
+                    packPrices[i] = Random.Range(14, 17) * 5;
+                if (packButtons[i] != null)
+                    packButtons[i].interactable = true;
+            }
+        }
 
-        if (packBtn != null) packBtn.interactable = true;
+        priceRemove = Random.Range(14, 17) * 5;
+        priceUpgrade = Random.Range(15, 17) * 5;
+        priceHeal = Random.Range(14, 16) * 5;
+
         if (removeChargeBtn != null) removeChargeBtn.interactable = true;
         if (upgradeChargeBtn != null) upgradeChargeBtn.interactable = true;
         if (royalHealBtn != null) royalHealBtn.interactable = true;
@@ -122,10 +140,19 @@ public class MerchantShopManager : MonoBehaviour
 
     void UpdateShopUI()
     {
-        if (packBtnText != null)
-            packBtnText.text = (packBtn != null && packBtn.interactable)
-                ? $"Gói Bài (1 Chọn 3)\n<color=#FFD700>{pricePack} Vàng</color>"
-                : "<color=#888888>ĐÃ MUA</color>";
+        if (packButtons != null && packBtnTexts != null)
+        {
+            for (int i = 0; i < packButtons.Length; i++)
+            {
+                if (i >= packBtnTexts.Length || packBtnTexts[i] == null) continue;
+                bool isAvailable = (packButtons[i] != null && packButtons[i].interactable);
+                int price = (i < packPrices.Length) ? packPrices[i] : 75;
+
+                packBtnTexts[i].text = isAvailable
+                    ? $"Gói Bài #{i + 1}\n<size=80%>(1 Chọn 3)</size>\n<color=#FFD700>{price} Vàng</color>"
+                    : "<color=#888888>ĐÃ MUA</color>";
+            }
+        }
 
         if (removeBtnText != null)
             removeBtnText.text = (removeChargeBtn != null && removeChargeBtn.interactable)
@@ -139,26 +166,27 @@ public class MerchantShopManager : MonoBehaviour
 
         if (healBtnText != null)
             healBtnText.text = (royalHealBtn != null && royalHealBtn.interactable)
-                ? $"Chúc Phúc (+10 HP)\n<color=#FFD700>{priceHeal} Vàng</color>"
+                ? $"Hồi +10 HP Vua\n<color=#FFD700>{priceHeal} Vàng</color>"
                 : "<color=#888888>ĐÃ MUA</color>";
 
         int currentRerollPrice = baseRerollCost + (currentRerollCount * rerollStep);
         if (rerollBtnText != null)
-            rerollBtnText.text = $"Reset Cửa Hàng (<color=#FFD700>{currentRerollPrice} Vàng</color>)";
+            rerollBtnText.text = $"Reset Shop (<color=#FFD700>{currentRerollPrice} Vàng</color>)";
     }
 
-    // 1. MUA GÓI BÀI 1 CHỌN 3
-    void OnBuyCardPack()
+    void OnBuyCardPack(int index)
     {
-        if (GoldManager.Instance == null || !GoldManager.Instance.SpendGold(pricePack))
+        int price = (index < packPrices.Length) ? packPrices[index] : 75;
+        if (GoldManager.Instance == null || !GoldManager.Instance.SpendGold(price))
         {
-            SetStatus($"<color=red>Không đủ {pricePack} Vàng để mua Gói Bài!</color>");
+            SetStatus($"<color=red>Không đủ {price} Vàng để mua Gói Bài #{index + 1}!</color>");
             return;
         }
 
-        if (packBtn != null) packBtn.interactable = false;
-        UpdateShopUI();
+        if (packButtons != null && index < packButtons.Length && packButtons[index] != null)
+            packButtons[index].interactable = false;
 
+        UpdateShopUI();
         isOpeningPackFromShop = true;
         if (shopPanel != null) shopPanel.SetActive(false);
 
@@ -168,7 +196,6 @@ public class MerchantShopManager : MonoBehaviour
         }
     }
 
-    // 2. MUA +1 VÉ XÓA BÀI
     void OnBuyRemoveCharge()
     {
         if (GoldManager.Instance == null || !GoldManager.Instance.SpendGold(priceRemove))
@@ -182,10 +209,9 @@ public class MerchantShopManager : MonoBehaviour
 
         if (removeChargeBtn != null) removeChargeBtn.interactable = false;
         UpdateShopUI();
-        SetStatus("<color=#FF6B6B>Đã mua +1 Vé Xóa Bài! Bấm 'Show the deck' để sử dụng.</color>");
+        SetStatus("<color=#FF6B6B>Đã mua +1 Vé Xóa Bài! Bấm 'Xem Deck' để sử dụng.</color>");
     }
 
-    // 3. MUA +1 VÉ NÂNG CẤP
     void OnBuyUpgradeCharge()
     {
         if (GoldManager.Instance == null || !GoldManager.Instance.SpendGold(priceUpgrade))
@@ -199,10 +225,9 @@ public class MerchantShopManager : MonoBehaviour
 
         if (upgradeChargeBtn != null) upgradeChargeBtn.interactable = false;
         UpdateShopUI();
-        SetStatus("<color=#FFD700>Đã mua +1 Vé Nâng Cấp! Bấm 'Show the deck' để sử dụng.</color>");
+        SetStatus("<color=#FFD700>Đã mua +1 Vé Nâng Cấp! Bấm 'Xem Deck' để sử dụng.</color>");
     }
 
-    // 4. MUA CHÚC PHÚC HOÀNG GIA (+10 HP CHO VUA TA)
     void OnBuyRoyalHeal()
     {
         if (GoldManager.Instance == null || !GoldManager.Instance.SpendGold(priceHeal))
@@ -235,7 +260,6 @@ public class MerchantShopManager : MonoBehaviour
         SetStatus("<color=lime>Chúc Phúc Hoàng Gia: Vua Ta đã hồi +10 HP!</color>");
     }
 
-    // NÚT RESET CỬA HÀNG (TĂNG GIÁ DẦN MỖI LẦN BẤM)
     void OnRerollShop()
     {
         int rerollCost = baseRerollCost + (currentRerollCount * rerollStep);
@@ -247,7 +271,7 @@ public class MerchantShopManager : MonoBehaviour
 
         currentRerollCount++;
         RestockShopItems();
-        SetStatus($"<color=#00FFFF>Đã làm mới quầy hàng! (Lần Reset tiếp theo: {baseRerollCost + currentRerollCount * rerollStep} Vàng)</color>");
+        SetStatus($"<color=#00FFFF>Đã làm mới quầy hàng! (Lần Reset tiếp: {baseRerollCost + currentRerollCount * rerollStep} Vàng)</color>");
     }
 
     void SetStatus(string msg)
@@ -255,7 +279,6 @@ public class MerchantShopManager : MonoBehaviour
         if (shopStatusText != null) shopStatusText.text = msg;
     }
 
-    // RỜI CỬA HÀNG -> BƯỚC SANG ROUND MỚI
     public void CloseShopAndProceed()
     {
         if (shopPanel != null) shopPanel.SetActive(false);
@@ -265,3 +288,4 @@ public class MerchantShopManager : MonoBehaviour
         }
     }
 }
+

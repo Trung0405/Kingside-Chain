@@ -550,10 +550,6 @@ public class DeckManager : MonoBehaviour
             if (cardBg != null)
             {
                 cardBg.color = Color.white;
-                Outline outline = cardBg.gameObject.GetComponent<Outline>();
-                if (outline == null) outline = cardBg.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(1f, 1f, 1f, 0.9f);
-                outline.effectDistance = new Vector2(3f, -3f);
             }
 
             Button btn = previewObj.GetComponent<Button>();
