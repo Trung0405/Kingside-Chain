@@ -104,6 +104,12 @@ public class DeckManager : MonoBehaviour
 
     void Update()
     {
+        // Bấm phím ESC để đóng nhanh bảng xem Bộ Bài / Mộ Bài
+        if (Input.GetKeyDown(KeyCode.Escape) && deckViewerPanel != null && deckViewerPanel.activeSelf)
+        {
+            CloseDeckViewer();
+        }
+
         if (drawPileImageRt != null)
         {
             drawPileImageRt.localScale = Vector3.Lerp(drawPileImageRt.localScale, Vector3.one, Time.deltaTime * 12f);
