@@ -173,6 +173,28 @@ public class GridManager : MonoBehaviour
                 {
                     tileData.SetPiece(PieceType.King, PieceFaction.Player);
                 }
+
+                // 3. SINH ĐỘI HÌNH LÍNH ĐỊCH ĐA DẠNG THEO ROUND
+                else if (y == height - 2 && x >= 1 && x <= width - 2 && x % 2 == 0)
+                {
+                    tileData.SetPiece(PieceType.Pawn, PieceFaction.Enemy);
+                }
+                else if (y == height - 1 && (x == width / 2 - 2 || x == width / 2 + 2))
+                {
+                    tileData.SetPiece(PieceType.Knight, PieceFaction.Enemy);
+                }
+                // Từ Round 3 trở đi: Xuất hiện thêm 2 Tượng Địch (Bishop) bọc lót 2 bên Vua Địch
+                else if (currentRound >= 3 && y == height - 1 && (x == width / 2 - 1 || x == width / 2 + 1))
+                {
+                    tileData.SetPiece(PieceType.Bishop, PieceFaction.Enemy);
+                }
+                // Từ Round 5 trở đi: Xuất hiện thêm 2 Xe Địch (Rook) máu trâu chặn ở 2 góc hàng áp chót
+                else if (currentRound >= 5 && y == height - 2 && (x == 0 || x == width - 1))
+                {
+                    tileData.SetPiece(PieceType.Rook, PieceFaction.Enemy);
+                }
+
+
                 // 3. SINH ĐỘI HÌNH LÍNH ĐỊCH DÀN TRẬN Ở NỬA TRÊN BÀN CỜ
                 else if (y == height - 2 && x >= 1 && x <= width - 2 && x % 2 == 0)
                 {
@@ -509,7 +531,52 @@ public class GridManager : MonoBehaviour
 
         // 3. HỆ TỐT & HỆ TƯỢNG: Gây sát thương trực tiếp
         targetTile.TakeDamage(damage);
+        int splashDmg = Mathf.Max(1, damage / 2);
+
+        switch (card.skillPattern)
+        {
+            case SkillPattern.PawnThrust:
+            case SkillPattern.RookPiercing:
+                int dirX = Mathf.Clamp(targetTile.gridX - kingTile.gridX, -1, 1);
+                int dirY = Mathf.Clamp(targetTile.gridY - kingTile.gridY, -1, 1);
+                DamageEnemyAt(targetTile.gridX + dirX, targetTile.gridY + dirY, damage);
+                break;
+
+            case SkillPattern.PawnSweep:
+                DamageEnemyAt(targetTile.gridX - 1, targetTile.gridY, damage);
+                DamageEnemyAt(targetTile.gridX + 1, targetTile.gridY, damage);
+                break;
+
+            case SkillPattern.PawnVampiric:
+                // Hồi +3 HP cho Vua Ta (không vượt quá máu tối đa)
+                savedPlayerKingHP = Mathf.Min(maxPlayerKingHP, savedPlayerKingHP + 3);
+                kingTile.currentPieceHP = savedPlayerKingHP;
+                kingTile.UpdateHealthVisual();
+                break;
+
+            case SkillPattern.KnightLeap:
+            case SkillPattern.BishopNova:
+                DamageEnemyAt(targetTile.gridX + 1, targetTile.gridY, splashDmg);
+                DamageEnemyAt(targetTile.gridX - 1, targetTile.gridY, splashDmg);
+                DamageEnemyAt(targetTile.gridX, targetTile.gridY + 1, splashDmg);
+                DamageEnemyAt(targetTile.gridX, targetTile.gridY - 1, splashDmg);
+                break;
+        }
+
         return true;
+    
+    }
+
+    void DamageEnemyAt(int x, int y, int dmg)
+    {
+        if (x >= 0 && x < width && y >= 0 && y < height && gridMatrix[x, y] != null)
+        {
+            TileData t = gridMatrix[x, y].GetComponent<TileData>();
+            if (t != null && t.currentFaction == PieceFaction.Enemy)
+            {
+                t.TakeDamage(dmg);
+            }
+        }
     }
 
     // Hàm phụ trợ: Tìm 1 ô trống xung quanh để hất quân Địch ra khi Mã nhảy tới

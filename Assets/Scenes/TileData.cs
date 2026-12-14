@@ -246,6 +246,26 @@ public class TileData : MonoBehaviour
     // 2. HÀM SINH CHỮ MÁU NỔI TO RÕ NGAY TRÊN ĐỈNH KHỐI TRỤ (KHÔNG BỊ THU NHỎ THEO KHỐI TRỤ)
     public void SetupPieceHealth(PieceType type, PieceFaction faction)
     {
+        int roundBonus = (GridManager.Instance != null) ? ((GridManager.Instance.currentRound - 1) / 3) * 2 : 0;
+
+        if (type == PieceType.King && faction == PieceFaction.Player && GridManager.Instance != null)
+        {
+            currentPieceHP = GridManager.Instance.savedPlayerKingHP;
+        }
+        else if (type == PieceType.King)
+        {
+            currentPieceHP = 30 + (roundBonus * 2); // Vua Địch trâu dần theo Round
+        }
+        else if (type == PieceType.Rook)
+        {
+            currentPieceHP = 18 + roundBonus;       // Xe Địch: Tanker hạng nặng
+        }
+        else
+        {
+            currentPieceHP = 10 + roundBonus;       // Tốt, Mã, Tượng Địch
+        }
+
+
         if (pieceHpText != null)
         {
             Destroy(pieceHpText.gameObject);

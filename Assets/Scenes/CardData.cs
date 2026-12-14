@@ -16,6 +16,17 @@ public enum CardRarity
     Epic        // Cực Phẩm (Vàng / Tím) - Gacha nhân phẩm (10%)
 }
 
+public enum SkillPattern
+{
+    Standard,       // Đánh chuẩn mặc định
+    PawnThrust,     // Hệ Tốt: Đâm xuyên thêm 1 ô phía sau mục tiêu
+    PawnSweep,      // Hệ Tốt: Chém quét lan sang 2 ô trái/phải mục tiêu
+    PawnVampiric,   // Hệ Tốt: Chém hút máu (Hồi +3 HP cho Vua Ta khi trúng đòn)
+    KnightLeap,     // Hệ Mã: Nhảy chấn động nổ lan 4 ô xung quanh
+    BishopNova,     // Hệ Tượng: Bắn nổ phép lan 4 ô xung quanh
+    RookPiercing    // Hệ Xe: Pháo bắn xuyên thủng thêm 1 ô phía sau
+}
+
 
 [CreateAssetMenu(fileName = "NewChessSkillCard", menuName = "Kingside Chain/Chess Skill Card")]
 public class CardData : ScriptableObject
@@ -47,6 +58,7 @@ public class CardData : ScriptableObject
 
     [Header("Độ Hiếm Gacha")]
     public CardRarity rarity = CardRarity.Common;
+    public SkillPattern skillPattern = SkillPattern.Standard;
 
     public bool AddNormalQueenBuff()
     {
