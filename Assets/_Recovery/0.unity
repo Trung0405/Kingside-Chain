@@ -3814,7 +3814,7 @@ MonoBehaviour:
   tileSprite: {fileID: 5617527922789716049, guid: 7743b2d829e396a49866f6fac1c203d0, type: 3}
   cellSize: 1.1
   roundDisplayText: {fileID: 1037132415}
-  currentRound: 1
+  currentRound: 4
   maxPlayerKingHP: 30
   savedPlayerKingHP: 30
   height: 8

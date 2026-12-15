@@ -43,6 +43,173 @@ public class GridManager : MonoBehaviour
 
     public static GridManager Instance;
 
+    public class EnemyActionPlan
+    {
+        public TileData attackerTile;
+        public PieceType pieceType;
+        public TileData destinationTile;
+        public List<TileData> dangerTiles = new List<TileData>();
+    }
+
+    private List<EnemyActionPlan> currentEnemyPlans = new List<EnemyActionPlan>();
+
+    // GỌI HÀM NÀY Ở ĐẦU LƯỢT NGƯỜI CHƠI ĐỂ HIỆN CẢNH BÁO ĐƯỜNG ĐI CỦA ĐỊCH
+    public void PlanEnemyTelegraphs()
+    {
+        // Xóa sạch cảnh báo cũ trên toàn bàn cờ
+        currentEnemyPlans.Clear();
+        for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++)
+                if (gridMatrix[x, y] != null)
+                    gridMatrix[x, y].GetComponent<TileData>()?.SetDangerWarning(false);
+
+        TileData kingTile = FindPlayerKingTile();
+        if (kingTile == null) return;
+
+        // Quét các quân đặc biệt (Xe, Mã, Tượng) của Địch để tính đường lao tới
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                if (gridMatrix[x, y] == null) continue;
+                TileData tile = gridMatrix[x, y].GetComponent<TileData>();
+                if (tile == null || tile.currentFaction != PieceFaction.Enemy) continue;
+
+                if (tile.currentPiece == PieceType.Rook)
+                    PlanRookCharge(tile, kingTile);
+                else if (tile.currentPiece == PieceType.Knight)
+                    PlanKnightAoEJump(tile, kingTile);
+                else if (tile.currentPiece == PieceType.Bishop)
+                    PlanBishopZigzag(tile, kingTile);
+            }
+        }
+    }
+
+    // 1. XE ĐỊCH: Húc thẳng một đường dài về phía Vua Ta
+    void PlanRookCharge(TileData rook, TileData king)
+    {
+        EnemyActionPlan plan = new EnemyActionPlan { attackerTile = rook, pieceType = PieceType.Rook };
+        int dx = Mathf.Abs(king.gridX - rook.gridX) > Mathf.Abs(king.gridY - rook.gridY) ? (int)Mathf.Sign(king.gridX - rook.gridX) : 0;
+        int dy = (dx == 0) ? (int)Mathf.Sign(king.gridY - rook.gridY) : 0;
+
+        int cx = rook.gridX + dx;
+        int cy = rook.gridY + dy;
+        while (cx >= 0 && cx < width && cy >= 0 && cy < height)
+        {
+            TileData step = gridMatrix[cx, cy].GetComponent<TileData>();
+            if (step.currentFaction == PieceFaction.Enemy) break; // Gặp đồng đội thì dừng lại trước mặt
+
+            plan.dangerTiles.Add(step);
+            step.SetDangerWarning(true);
+            plan.destinationTile = step;
+
+            if (step.currentFaction == PieceFaction.Player) break; // Húc trúng Vua Ta thì dừng tại đó
+            cx += dx;
+            cy += dy;
+        }
+        if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
+    }
+
+    // 2. MÃ ĐỊCH: Nhảy chữ L tới gần Vua Ta + Cảnh báo vòng tròn 8 ô xung quanh điểm đáp!
+    void PlanKnightAoEJump(TileData knight, TileData king)
+    {
+        int[] lx = { -2, -2, -1, -1, 1, 1, 2, 2 };
+        int[] ly = { -1, 1, -2, 2, -2, 2, -1, 1 };
+
+        TileData bestLanding = null;
+        float minDist = 999f;
+
+        for (int i = 0; i < 8; i++)
+        {
+            int nx = knight.gridX + lx[i];
+            int ny = knight.gridY + ly[i];
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+            {
+                TileData candidate = gridMatrix[nx, ny].GetComponent<TileData>();
+                if (candidate.currentPiece == PieceType.None)
+                {
+                    float dist = Vector2.Distance(new Vector2(nx, ny), new Vector2(king.gridX, king.gridY));
+                    if (dist < minDist) { minDist = dist; bestLanding = candidate; }
+                }
+            }
+        }
+
+        if (bestLanding != null)
+        {
+            EnemyActionPlan plan = new EnemyActionPlan { attackerTile = knight, pieceType = PieceType.Knight, destinationTile = bestLanding };
+            // Đánh dấu cảnh báo điểm đáp + vòng tròn 8 ô xung quanh!
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                for (int oy = -1; oy <= 1; oy++)
+                {
+                    int ax = bestLanding.gridX + ox;
+                    int ay = bestLanding.gridY + oy;
+                    if (ax >= 0 && ax < width && ay >= 0 && ay < height)
+                    {
+                        TileData aoeTile = gridMatrix[ax, ay].GetComponent<TileData>();
+                        plan.dangerTiles.Add(aoeTile);
+                        aoeTile.SetDangerWarning(true);
+                    }
+                }
+            }
+            currentEnemyPlans.Add(plan);
+        }
+    }
+
+    // 3. TƯỢNG ĐỊCH: Nhảy Zigzag 2 bước chéo (VD: Chéo trái rồi chéo phải)
+    void PlanBishopZigzag(TileData bishop, TileData king)
+    {
+        int dirY = (king.gridY < bishop.gridY) ? -1 : 1;
+        int firstDirX = (king.gridX < bishop.gridX) ? -1 : 1;
+
+        int midX = bishop.gridX + firstDirX;
+        int midY = bishop.gridY + dirY;
+        int endX = midX - firstDirX; // Đổi hướng ngang tạo đường Zigzag!
+        int endY = midY + dirY;
+
+        EnemyActionPlan plan = new EnemyActionPlan { attackerTile = bishop, pieceType = PieceType.Bishop };
+        if (midX >= 0 && midX < width && midY >= 0 && midY < height)
+        {
+            TileData midTile = gridMatrix[midX, midY].GetComponent<TileData>();
+            if (midTile.currentPiece == PieceType.None)
+            {
+                plan.dangerTiles.Add(midTile);
+                midTile.SetDangerWarning(true);
+                plan.destinationTile = midTile;
+
+                if (endX >= 0 && endX < width && endY >= 0 && endY < height)
+                {
+                    TileData endTile = gridMatrix[endX, endY].GetComponent<TileData>();
+                    if (endTile.currentFaction != PieceFaction.Enemy)
+                    {
+                        plan.dangerTiles.Add(endTile);
+                        endTile.SetDangerWarning(true);
+                        plan.destinationTile = endTile;
+                    }
+                }
+            }
+        }
+        if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
+    }
+
+    TileData FindPlayerKingTile()
+    {
+        if (gridMatrix == null) return null;
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                if (gridMatrix[x, y] == null) continue;
+                TileData t = gridMatrix[x, y].GetComponent<TileData>();
+                if (t != null && t.currentFaction == PieceFaction.Player && t.currentPiece == PieceType.King)
+                {
+                    return t;
+                }
+            }
+        }
+        return null;
+    }
+
     void Awake()
     {
         if (Instance == null) Instance = this;
@@ -115,15 +282,11 @@ public class GridManager : MonoBehaviour
                 newTile.transform.parent = this.transform;
                 TileData tileData = newTile.AddComponent<TileData>();
 
-                // >>> KHÓA LUỒNG BẢO MẬT: BẮT BUỘC KHỞI TẠO TỌA ĐỘ TRƯỚC KHI ĐẶT QUÂN CỜ! <<<
-                // Gọi hàm nạp tọa độ ma trận để sinh chữ hiển thị (X,Y) trước, chống hoàn toàn lỗi Null hệ thống!
                 tileData.InitTileCoordinates(x, y);
 
-                // Tính toán vị trí 2.5D mặt phẳng nằm ngang XZ chạy theo size động cân bằng ở tâm
                 float posX = (x - (width - 1) / 2f) * cellSize;
                 float posZ = (y - (height - 1) / 2f) * cellSize;
                 newTile.transform.position = new Vector3(posX, 0, posZ);
-
                 newTile.transform.rotation = Quaternion.Euler(90, 0, 0);
 
                 SpriteRenderer renderer = newTile.AddComponent<SpriteRenderer>();
@@ -138,80 +301,141 @@ public class GridManager : MonoBehaviour
 
                 if ((x + y) % 2 == 0)
                 {
-                    renderer.color = new Color(0.15f, 0.15f, 0.15f, 1f); // Ô tối
+                    renderer.color = new Color(0.15f, 0.15f, 0.15f, 1f);
                 }
                 else
                 {
-                    renderer.color = new Color(0.35f, 0.35f, 0.35f, 1f); // Ô sáng
+                    renderer.color = new Color(0.35f, 0.35f, 0.35f, 1f);
                 }
 
-                tileData.originalColor = renderer.color; // Ghi nhớ màu gốc để tắt highlight phăng phắc
-
+                tileData.originalColor = renderer.color;
                 newTile.AddComponent<BoxCollider>();
 
-                // ĐẶT VUA ĐỊCH (ENEMY KING) - Tự động nạp kèm chỉ số Công/Máu an toàn
+                // 1. ĐẶT VUA ĐỊCH (ENEMY KING) - Hàng trên cùng
                 if (x == width / 2 && y == height - 1)
                 {
                     tileData.SetPiece(PieceType.King, PieceFaction.Enemy);
                     renderer.color = new Color(0.8f, 0.1f, 0.1f, 1f);
                     tileData.originalColor = renderer.color;
                 }
-                // ĐẶT VUA TA (PLAYER KING) - Chốt chặn chính giữa hàng ĐÁY cố định
+                // 2. ĐẶT VUA TA (PLAYER KING) - Hàng dưới cùng
                 else if (x == width / 2 && y == 0)
                 {
                     tileData.SetPiece(PieceType.King, PieceFaction.Player);
                     renderer.color = new Color(0.1f, 0.5f, 0.8f, 1f);
                     tileData.originalColor = renderer.color;
                 }
-                // 1. ĐẶT VUA ĐỊCH (ENEMY KING) - Hàng trên cùng (y == height - 1)
-                if (x == width / 2 && y == height - 1)
-                {
-                    tileData.SetPiece(PieceType.King, PieceFaction.Enemy);
-                }
-                // 2. ĐẶT VUA TA (PLAYER KING) - Hàng dưới cùng (y == 0)
-                else if (x == width / 2 && y == 0)
-                {
-                    tileData.SetPiece(PieceType.King, PieceFaction.Player);
-                }
-
-                // 3. SINH ĐỘI HÌNH LÍNH ĐỊCH ĐA DẠNG THEO ROUND
-                else if (y == height - 2 && x >= 1 && x <= width - 2 && x % 2 == 0)
-                {
-                    tileData.SetPiece(PieceType.Pawn, PieceFaction.Enemy);
-                }
-                else if (y == height - 1 && (x == width / 2 - 2 || x == width / 2 + 2))
-                {
-                    tileData.SetPiece(PieceType.Knight, PieceFaction.Enemy);
-                }
-                // Từ Round 3 trở đi: Xuất hiện thêm 2 Tượng Địch (Bishop) bọc lót 2 bên Vua Địch
-                else if (currentRound >= 3 && y == height - 1 && (x == width / 2 - 1 || x == width / 2 + 1))
-                {
-                    tileData.SetPiece(PieceType.Bishop, PieceFaction.Enemy);
-                }
-                // Từ Round 5 trở đi: Xuất hiện thêm 2 Xe Địch (Rook) máu trâu chặn ở 2 góc hàng áp chót
-                else if (currentRound >= 5 && y == height - 2 && (x == 0 || x == width - 1))
-                {
-                    tileData.SetPiece(PieceType.Rook, PieceFaction.Enemy);
-                }
-
-
-                // 3. SINH ĐỘI HÌNH LÍNH ĐỊCH DÀN TRẬN Ở NỬA TRÊN BÀN CỜ
-                else if (y == height - 2 && x >= 1 && x <= width - 2 && x % 2 == 0)
-                {
-                    // Hàng áp chót: Dàn các quân Tốt Địch (Pawn) đứng cách đều chặn đường
-                    tileData.SetPiece(PieceType.Pawn, PieceFaction.Enemy);
-                }
-                else if (y == height - 1 && (x == width / 2 - 2 || x == width / 2 + 2))
-                {
-                    // Hai bên cánh của Vua Địch: Đặt thêm 2 quân Mã/Tượng hộ vệ
-                    tileData.SetPiece(PieceType.Knight, PieceFaction.Enemy);
-                }
-
 
                 gridMatrix[x, y] = newTile;
             }
         }
+
+        // 3. SINH ĐỘI HÌNH LÍNH ĐỊCH THEO QUỸ ĐIỂM ẨN (5 điểm đầu, +2 mỗi 4 Round)
+        SpawnEnemiesByBudget();
+
+        // 4. BẬT CẢNH BÁO ĐƯỜNG ĐI CỦA CÁC QUÂN ĐẶC BIỆT (XE, MÃ, TƯỢNG)
+        PlanEnemyTelegraphs();
     }
+
+    // Kiểm tra xem quân cờ tại ô này có phải quân đặc biệt (Xe/Mã/Tượng) đã lên kế hoạch cảnh báo chưa
+    public bool IsPieceInCurrentPlan(TileData tile)
+    {
+        foreach (var plan in currentEnemyPlans)
+        {
+            if (plan.attackerTile == tile) return true;
+        }
+        return false;
+    }
+
+    public void ExecutePlannedEnemyActions()
+    {
+        foreach (var plan in currentEnemyPlans)
+        {
+            TileData attacker = plan.attackerTile;
+            if (attacker == null || attacker.currentFaction != PieceFaction.Enemy || attacker.currentPiece != plan.pieceType)
+                continue;
+
+            int atkDamage = (plan.pieceType == PieceType.Rook) ? 8 : 5;
+
+            if (plan.pieceType == PieceType.Rook)
+            {
+                TileData stopTile = null;
+                foreach (TileData t in plan.dangerTiles)
+                {
+                    if (t.currentFaction == PieceFaction.Player)
+                    {
+                        t.TakeDamage(atkDamage);
+                        break;
+                    }
+                    if (t.currentPiece == PieceType.None)
+                    {
+                        stopTile = t;
+                    }
+                }
+
+                if (stopTile != null && stopTile != attacker)
+                {
+                    PieceType type = attacker.currentPiece;
+                    int hp = attacker.currentPieceHP;
+                    attacker.SetPiece(PieceType.None, PieceFaction.Neutral);
+                    stopTile.SetPiece(type, PieceFaction.Enemy);
+                    stopTile.currentPieceHP = hp;
+                    stopTile.UpdateHealthVisual();
+                }
+            }
+            else if (plan.pieceType == PieceType.Knight)
+            {
+                foreach (TileData t in plan.dangerTiles)
+                {
+                    if (t.currentFaction == PieceFaction.Player)
+                    {
+                        t.TakeDamage(atkDamage);
+                    }
+                }
+
+                if (plan.destinationTile != null && plan.destinationTile.currentPiece == PieceType.None)
+                {
+                    int hp = attacker.currentPieceHP;
+                    attacker.SetPiece(PieceType.None, PieceFaction.Neutral);
+                    plan.destinationTile.SetPiece(PieceType.Knight, PieceFaction.Enemy);
+                    plan.destinationTile.currentPieceHP = hp;
+                    plan.destinationTile.UpdateHealthVisual();
+                }
+            }
+            else if (plan.pieceType == PieceType.Bishop)
+            {
+                TileData finalDest = null;
+                foreach (TileData t in plan.dangerTiles)
+                {
+                    if (t.currentFaction == PieceFaction.Player)
+                    {
+                        t.TakeDamage(atkDamage);
+                        break;
+                    }
+                    if (t.currentPiece == PieceType.None)
+                    {
+                        finalDest = t;
+                    }
+                }
+
+                if (finalDest != null && finalDest != attacker)
+                {
+                    int hp = attacker.currentPieceHP;
+                    attacker.SetPiece(PieceType.None, PieceFaction.Neutral);
+                    finalDest.SetPiece(PieceType.Bishop, PieceFaction.Enemy);
+                    finalDest.currentPieceHP = hp;
+                    finalDest.UpdateHealthVisual();
+                }
+            }
+        }
+
+        currentEnemyPlans.Clear();
+        for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++)
+                if (gridMatrix[x, y] != null)
+                    gridMatrix[x, y].GetComponent<TileData>()?.SetDangerWarning(false);
+    }
+
 
     // HÀM FRONTEND: Hiển thị số Round Campaign và cột mốc tiến hóa bàn cờ tiếp theo
     public void UpdateRoundUI()
@@ -280,11 +504,19 @@ public class GridManager : MonoBehaviour
                 // Tiêu hao 1 điểm Bước đi
                 if (ManaManager.Instance != null && ManaManager.Instance.UseMovePoint(1))
                 {
-                    // Xóa Vua ở ô cũ và đặt Vua sang ô mới
+                    // 1. Lưu lại lượng máu thực tế của Vua ngay trên ô cũ
+                    int currentKingHp = selectedKingTile.currentPieceHP;
+
+                    // 2. Xóa Vua ở ô cũ và đặt Vua sang ô mới
                     selectedKingTile.SetPiece(PieceType.None, PieceFaction.Neutral);
                     clickedTile.SetPiece(PieceType.King, PieceFaction.Player);
 
-                    Debug.Log($"<color=cyan>[Di Chuyển] Vua Ta đã tiến tới ô ({clickedTile.gridX}, {clickedTile.gridY})</color>");
+                    // 3. Ép lại đúng lượng máu thực tế cho ô mới & đồng bộ savedPlayerKingHP
+                    clickedTile.currentPieceHP = currentKingHp;
+                    clickedTile.UpdateHealthVisual();
+                    savedPlayerKingHP = currentKingHp;
+
+                    Debug.Log($"<color=cyan>[Di Chuyển] Vua Ta đã tiến tới ô ({clickedTile.gridX}, {clickedTile.gridY}) với {currentKingHp} HP</color>");
                 }
             }
 
@@ -609,27 +841,29 @@ public class GridManager : MonoBehaviour
         TileData kingTile = GetPlayerKingTile();
         if (kingTile == null || gridMatrix == null) return;
 
-        // 1. Gom danh sách tất cả các ô đang có quân Địch (trừ Vua Địch đứng thủ ở tuyến sau)
-        List<TileData> enemyTiles = new List<TileData>();
+        // 1. THỰC THI NGAY CHIÊU CỦA XE, MÃ, TƯỢNG ĐÚNG THEO VỆT CẢNH BÁO ĐỎ TỪ LƯỢT TRƯỚC
+        ExecutePlannedEnemyActions();
+
+        // 2. Gom danh sách CHỈ CÁC QUÂN TỐT (Pawn) của Địch để đi bộ từng bước
+        List<TileData> enemyPawnTiles = new List<TileData>();
         for (int x = 0; x < width; x++)
         {
             for (int y = 0; y < height; y++)
             {
                 if (gridMatrix[x, y] == null) continue;
                 TileData tile = gridMatrix[x, y].GetComponent<TileData>();
-                if (tile != null && tile.currentFaction == PieceFaction.Enemy && tile.currentPiece != PieceType.King)
+                if (tile != null && tile.currentFaction == PieceFaction.Enemy && tile.currentPiece == PieceType.Pawn)
                 {
-                    enemyTiles.Add(tile);
+                    enemyPawnTiles.Add(tile);
                 }
             }
         }
 
-        // 2. Duyệt qua từng quân Địch để hành động
-        foreach (TileData enemyTile in enemyTiles)
+        // 3. Duyệt qua từng quân Tốt (Pawn) để tiến lên hoặc chém cận chiến
+        foreach (TileData enemyTile in enemyPawnTiles)
         {
-            if (enemyTile.currentPiece == PieceType.None) continue;
+            if (enemyTile.currentPiece != PieceType.Pawn) continue;
 
-            // Kiểm tra xem Vua Ta có đang đứng sát bên cạnh (cách 1 ô) không
             int distToKingX = Mathf.Abs(enemyTile.gridX - kingTile.gridX);
             int distToKingY = Mathf.Abs(enemyTile.gridY - kingTile.gridY);
 
@@ -637,35 +871,37 @@ public class GridManager : MonoBehaviour
             {
                 // ÁP SÁT THÀNH CÔNG -> TẤN CÔNG VUA TA (Gây 3 sát thương)
                 kingTile.TakeDamage(3);
-                Debug.Log($"<color=red>[AI Địch] {enemyTile.currentPiece} tại ({enemyTile.gridX},{enemyTile.gridY}) chém Vua Ta mất 3 máu!</color>");
+                Debug.Log($"<color=red>[AI Địch] Tốt tại ({enemyTile.gridX},{enemyTile.gridY}) chém Vua Ta mất 3 máu!</color>");
             }
             else
             {
-                // CHƯA TỚI TẦM ĐÁNH -> TÌM Ô TRỐNG GẦN VUA TA HƠN ĐỂ TIẾN LÊN 1 BƯỚC
+                // CHƯA TỚI TẦM ĐÁNH -> TIẾN LÊN 1 BƯỚC VỀ PHÍA VUA TA
                 int stepX = (kingTile.gridX > enemyTile.gridX) ? 1 : (kingTile.gridX < enemyTile.gridX ? -1 : 0);
                 int stepY = (kingTile.gridY > enemyTile.gridY) ? 1 : (kingTile.gridY < enemyTile.gridY ? -1 : 0);
 
                 int nextX = enemyTile.gridX + stepX;
                 int nextY = enemyTile.gridY + stepY;
 
-                // Ưu tiên đi chéo/thẳng về phía Vua; nếu vướng thì thử đi thẳng trục Y xuống
                 TileData targetMoveTile = GetValidEmptyTile(nextX, nextY);
                 if (targetMoveTile == null && stepY != 0) targetMoveTile = GetValidEmptyTile(enemyTile.gridX, enemyTile.gridY + stepY);
                 if (targetMoveTile == null && stepX != 0) targetMoveTile = GetValidEmptyTile(enemyTile.gridX + stepX, enemyTile.gridY);
 
                 if (targetMoveTile != null)
                 {
-                    PieceType type = enemyTile.currentPiece;
                     int remainHp = enemyTile.currentPieceHP;
 
                     enemyTile.SetPiece(PieceType.None, PieceFaction.Neutral);
-                    targetMoveTile.SetPiece(type, PieceFaction.Enemy);
+                    targetMoveTile.SetPiece(PieceType.Pawn, PieceFaction.Enemy);
                     targetMoveTile.currentPieceHP = remainHp;
-                    targetMoveTile.TakeDamage(0); // Cập nhật chữ máu trên đầu
+                    targetMoveTile.TakeDamage(0);
                 }
             }
         }
+
+        // 4. VẼ VỆT CẢNH BÁO MỚI CHO XE, MÃ, TƯỢNG TRƯỚC KHI TRẢ LƯỢT VỀ PHE TA
+        PlanEnemyTelegraphs();
     }
+
 
     // Hàm phụ trợ: Kiểm tra ô tọa độ (x, y) có hợp lệ và đang trống hay không
     TileData GetValidEmptyTile(int x, int y)
@@ -783,7 +1019,6 @@ public class GridManager : MonoBehaviour
         Debug.Log("<color=yellow>[New Run] Đã reset toàn bộ trận đấu về lại Round 1!</color>");
     }
 
-
     public void OnBattleVictory()
     {
         // 1. Vàng cơ bản cố định mỗi trận thắng
@@ -835,6 +1070,63 @@ public class GridManager : MonoBehaviour
         DeckManager.IsPlayerTurn = false;
         Invoke(nameof(OpenPostBattleDraft), 1.8f); // Tăng lên 1.8s để người chơi kịp đọc rõ bảng cộng Vàng bonus!
     }
+
+    void SpawnEnemiesByBudget()
+    {
+        // 1. Tính quỹ điểm ẩn: Khởi đầu 5 điểm, mỗi 4 Round tăng thêm +2 điểm
+        int budget = 5 + ((currentRound - 1) / 4) * 2;
+        Debug.Log($"<color=orange>[Enemy Director] Round {currentRound} - Quỹ điểm ẩn của Địch: {budget} điểm</color>");
+
+        // Lấy danh sách các ô trống ở 2 hàng trên cùng (y = height - 1 và height - 2) để thả quân
+        List<TileData> spawnSlots = new List<TileData>();
+        for (int y = height - 1; y >= height - 2; y--)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                if (gridMatrix[x, y] == null) continue;
+                TileData t = gridMatrix[x, y].GetComponent<TileData>();
+                if (t != null && t.currentPiece == PieceType.None)
+                {
+                    spawnSlots.Add(t);
+                }
+            }
+        }
+
+        // Xáo trộn ngẫu nhiên vị trí đứng của lính Địch
+        for (int i = 0; i < spawnSlots.Count; i++)
+        {
+            TileData temp = spawnSlots[i];
+            int r = Random.Range(i, spawnSlots.Count);
+            spawnSlots[i] = spawnSlots[r];
+            spawnSlots[r] = temp;
+        }
+
+        // 2. Chi tiêu quỹ điểm để thả quân vào các ô trống
+        int slotIndex = 0;
+        while (budget > 0 && slotIndex < spawnSlots.Count)
+        {
+            PieceType chosenType = PieceType.Pawn;
+            int cost = 1;
+
+            // Từ Round 3 trở đi: Mở khóa Xe (5đ), Mã (3đ), Tượng (3đ)
+            if (currentRound >= 3)
+            {
+                List<PieceType> pool = new List<PieceType> { PieceType.Pawn };
+                if (budget >= 3) { pool.Add(PieceType.Knight); pool.Add(PieceType.Bishop); }
+                if (budget >= 5) { pool.Add(PieceType.Rook); }
+
+                chosenType = pool[Random.Range(0, pool.Count)];
+                if (chosenType == PieceType.Rook) cost = 5;
+                else if (chosenType == PieceType.Knight || chosenType == PieceType.Bishop) cost = 3;
+                else cost = 1;
+            }
+
+            budget -= cost;
+            spawnSlots[slotIndex].SetPiece(chosenType, PieceFaction.Enemy);
+            slotIndex++;
+        }
+    }
+
 
 
 }

@@ -18,6 +18,9 @@ public class TileData : MonoBehaviour
     private float raycastHoverTimer = 0f;
     private bool isRaycastHovered = false;
 
+    [HideInInspector] 
+    public bool isTelegraphedDanger = false;
+
     [HideInInspector]
     public bool isExploded = false; // Dùng để xử lý thuật toán khử lặp khi nổ chuỗi sau này
 
@@ -298,7 +301,7 @@ public class TileData : MonoBehaviour
         pieceHpText.fontSize = 6f;
         pieceHpText.fontStyle = FontStyles.Bold;
         pieceHpText.color = Color.white;
-        pieceHpText.text = $"♥ {currentPieceHP}";
+        UpdateHealthVisual();
     }
 
     // Hàm tiện ích để cập nhật ngay chữ máu trên đầu (dùng khi hồi máu ở Cửa Hàng Thương Nhân)
@@ -306,10 +309,9 @@ public class TileData : MonoBehaviour
     {
         if (pieceHpText != null)
         {
-            pieceHpText.text = $"♥ {currentPieceHP}";
+            pieceHpText.text = $"♥ {currentPieceHP}{GetPieceTagText()}";
         }
     }
-
 
     public void TakeDamage(int damageAmount)
     {
@@ -357,8 +359,34 @@ public class TileData : MonoBehaviour
         }
         else if (pieceHpText != null)
         {
-            pieceHpText.text = $"♥ {currentPieceHP}";
+            UpdateHealthVisual();
+
         }
+    }
+
+    // Bật cảnh báo nguy hiểm (Tô màu đỏ cam cảnh báo kẻ địch sắp lao tới)
+    public void SetDangerWarning(bool active)
+    {
+        isTelegraphedDanger = active;
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        if (sr != null)
+        {
+            if (active)
+                sr.color = new Color(0.95f, 0.35f, 0.15f, 1f); // Đỏ cam rực cảnh báo!
+            else
+                sr.color = originalColor; // Trả về màu ô cờ gốc
+        }
+    }
+
+    string GetPieceTagText()
+    {
+        if (currentFaction == PieceFaction.Enemy && currentPiece != PieceType.King && currentPiece != PieceType.Pawn)
+        {
+            if (currentPiece == PieceType.Rook) return "\n<size=60%><color=#FFD700>[XE]</color></size>";
+            if (currentPiece == PieceType.Knight) return "\n<size=60%><color=#00FFFF>[MÃ]</color></size>";
+            if (currentPiece == PieceType.Bishop) return "\n<size=60%><color=#FF69B4>[TƯỢNG]</color></size>";
+        }
+        return "";
     }
 
 
