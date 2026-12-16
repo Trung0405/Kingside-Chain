@@ -85,16 +85,49 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    // 1. XE ĐỊCH: Húc thẳng một đường dài về phía Vua Ta
+    // 1. XE ĐỊCH: Nếu thẳng hàng/cột thì húc thẳng tới Vua; nếu lệch thì trượt tới đúng giao điểm khóa góc!
     void PlanRookCharge(TileData rook, TileData king)
     {
         EnemyActionPlan plan = new EnemyActionPlan { attackerTile = rook, pieceType = PieceType.Rook };
-        int dx = Mathf.Abs(king.gridX - rook.gridX) > Mathf.Abs(king.gridY - rook.gridY) ? (int)Mathf.Sign(king.gridX - rook.gridX) : 0;
-        int dy = (dx == 0) ? (int)Mathf.Sign(king.gridY - rook.gridY) : 0;
+
+        int dx = 0;
+        int dy = 0;
+        int maxSteps = Mathf.Max(width, height);
+
+        if (rook.gridX == king.gridX)
+        {
+            // Đã thẳng cột dọc -> Húc thẳng dọc theo trục Y tới Vua Ta!
+            dy = (int)Mathf.Sign(king.gridY - rook.gridY);
+        }
+        else if (rook.gridY == king.gridY)
+        {
+            // Đã thẳng hàng ngang -> Húc thẳng ngang theo trục X tới Vua Ta!
+            dx = (int)Mathf.Sign(king.gridX - rook.gridX);
+        }
+        else
+        {
+            // Người chơi vừa né chéo -> Xe trượt ngang (hoặc dọc) ĐÚNG BẰNG KHOẢNG CÁCH LỆCH để khóa thẳng mặt Vua ở lượt sau!
+            int diffX = king.gridX - rook.gridX;
+            int diffY = king.gridY - rook.gridY;
+
+            // Ưu tiên trượt theo trục nào gần giao điểm hơn (và không bị vướng đồng đội)
+            if (Mathf.Abs(diffX) <= Mathf.Abs(diffY))
+            {
+                dx = (int)Mathf.Sign(diffX);
+                maxSteps = Mathf.Abs(diffX); // Dừng lại ngay khi thẳng cột dọc với Vua Ta!
+            }
+            else
+            {
+                dy = (int)Mathf.Sign(diffY);
+                maxSteps = Mathf.Abs(diffY); // Dừng lại ngay khi thẳng hàng ngang với Vua Ta!
+            }
+        }
 
         int cx = rook.gridX + dx;
         int cy = rook.gridY + dy;
-        while (cx >= 0 && cx < width && cy >= 0 && cy < height)
+        int stepsTaken = 0;
+
+        while (cx >= 0 && cx < width && cy >= 0 && cy < height && stepsTaken < maxSteps)
         {
             TileData step = gridMatrix[cx, cy].GetComponent<TileData>();
             if (step.currentFaction == PieceFaction.Enemy) break; // Gặp đồng đội thì dừng lại trước mặt
@@ -104,11 +137,15 @@ public class GridManager : MonoBehaviour
             plan.destinationTile = step;
 
             if (step.currentFaction == PieceFaction.Player) break; // Húc trúng Vua Ta thì dừng tại đó
+
             cx += dx;
             cy += dy;
+            stepsTaken++;
         }
+
         if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
     }
+
 
     // 2. MÃ ĐỊCH: Nhảy chữ L tới gần Vua Ta + Cảnh báo vòng tròn 8 ô xung quanh điểm đáp!
     void PlanKnightAoEJump(TileData knight, TileData king)
@@ -137,7 +174,7 @@ public class GridManager : MonoBehaviour
         if (bestLanding != null)
         {
             EnemyActionPlan plan = new EnemyActionPlan { attackerTile = knight, pieceType = PieceType.Knight, destinationTile = bestLanding };
-            // Đánh dấu cảnh báo điểm đáp + vòng tròn 8 ô xung quanh!
+            // Đánh dấu cảnh báo: Ô tâm điểm Mã đáp màu VÀNG, 8 ô nổ lan xung quanh màu ĐỎ CAM!
             for (int ox = -1; ox <= 1; ox++)
             {
                 for (int oy = -1; oy <= 1; oy++)
@@ -148,7 +185,11 @@ public class GridManager : MonoBehaviour
                     {
                         TileData aoeTile = gridMatrix[ax, ay].GetComponent<TileData>();
                         plan.dangerTiles.Add(aoeTile);
-                        aoeTile.SetDangerWarning(true);
+
+                        if (ox == 0 && oy == 0)
+                            aoeTile.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f)); // Màu Vàng nổi bật tại ô đáp!
+                        else
+                            aoeTile.SetDangerWarning(true); // Màu Đỏ Cam cho vùng nổ lan
                     }
                 }
             }
@@ -359,6 +400,16 @@ public class GridManager : MonoBehaviour
 
             if (plan.pieceType == PieceType.Rook)
             {
+                TileData king = FindPlayerKingTile();
+                // Nếu ngay lúc Xe chuẩn bị lao đi, Vua Ta đang đứng thẳng hàng ngang hoặc thẳng cột dọc với Xe -> Xe quay đầu húc thẳng Vua ngay lập tức!
+                if (king != null && (attacker.gridX == king.gridX || attacker.gridY == king.gridY))
+                {
+                    plan.dangerTiles.Clear();
+                    int dx = (attacker.gridX == king.gridX) ? 0 : (int)Mathf.Sign(king.gridX - attacker.gridX);
+                    int dy = (attacker.gridY == king.gridY) ? 0 : (int)Mathf.Sign(king.gridY - attacker.gridY);
+                    TraceRookLine(attacker.gridX, attacker.gridY, dx, dy, Mathf.Max(width, height), plan);
+                }
+
                 TileData stopTile = null;
                 foreach (TileData t in plan.dangerTiles)
                 {
@@ -434,6 +485,31 @@ public class GridManager : MonoBehaviour
             for (int y = 0; y < height; y++)
                 if (gridMatrix[x, y] != null)
                     gridMatrix[x, y].GetComponent<TileData>()?.SetDangerWarning(false);
+    }
+
+    // Hàm phụ trợ vẽ từng đoạn đường húc của Xe (trả về true nếu đi hết số bước mà không bị chặn giữa đường)
+    bool TraceRookLine(int startX, int startY, int dx, int dy, int maxSteps, EnemyActionPlan plan)
+    {
+        int cx = startX + dx;
+        int cy = startY + dy;
+        int steps = 0;
+
+        while (cx >= 0 && cx < width && cy >= 0 && cy < height && steps < maxSteps)
+        {
+            TileData step = gridMatrix[cx, cy].GetComponent<TileData>();
+            if (step.currentFaction == PieceFaction.Enemy) return false; // Bị đồng đội chặn giữa đường
+
+            plan.dangerTiles.Add(step);
+            step.SetDangerWarning(true); // Tô đỏ cam cảnh báo cả đường gập góc!
+            plan.destinationTile = step;
+
+            if (step.currentFaction == PieceFaction.Player) return false; // Đã húc trúng Vua Ta -> Dừng tại đây!
+
+            cx += dx;
+            cy += dy;
+            steps++;
+        }
+        return true;
     }
 
 

@@ -246,29 +246,8 @@ public class TileData : MonoBehaviour
         gameObject.name = $"{faction}_{type}_{gridX}_{gridY}";
     }
 
-    // 2. HÀM SINH CHỮ MÁU NỔI TO RÕ NGAY TRÊN ĐỈNH KHỐI TRỤ (KHÔNG BỊ THU NHỎ THEO KHỐI TRỤ)
     public void SetupPieceHealth(PieceType type, PieceFaction faction)
     {
-        int roundBonus = (GridManager.Instance != null) ? ((GridManager.Instance.currentRound - 1) / 3) * 2 : 0;
-
-        if (type == PieceType.King && faction == PieceFaction.Player && GridManager.Instance != null)
-        {
-            currentPieceHP = GridManager.Instance.savedPlayerKingHP;
-        }
-        else if (type == PieceType.King)
-        {
-            currentPieceHP = 30 + (roundBonus * 2); // Vua Địch trâu dần theo Round
-        }
-        else if (type == PieceType.Rook)
-        {
-            currentPieceHP = 18 + roundBonus;       // Xe Địch: Tanker hạng nặng
-        }
-        else
-        {
-            currentPieceHP = 10 + roundBonus;       // Tốt, Mã, Tượng Địch
-        }
-
-
         if (pieceHpText != null)
         {
             Destroy(pieceHpText.gameObject);
@@ -281,15 +260,20 @@ public class TileData : MonoBehaviour
             return;
         }
 
-        // Nếu là Vua Ta (Player King) thì lấy máu đã lưu từ GridManager, còn lại giữ nguyên 30 / 10
+        int roundBonus = (GridManager.Instance != null) ? ((GridManager.Instance.currentRound - 1) / 3) * 2 : 0;
+
         if (type == PieceType.King && faction == PieceFaction.Player && GridManager.Instance != null)
-        {
             currentPieceHP = GridManager.Instance.savedPlayerKingHP;
-        }
+        else if (type == PieceType.King)
+            currentPieceHP = 30 + (roundBonus * 2);
+        else if (type == PieceType.Rook)
+            currentPieceHP = 50 + (roundBonus * 2);
+        else if (type == PieceType.Knight)
+            currentPieceHP = 25 + roundBonus;
+        else if (type == PieceType.Bishop)
+            currentPieceHP = 20 + roundBonus;
         else
-        {
-            currentPieceHP = (type == PieceType.King) ? 30 : 10;
-        }
+            currentPieceHP = 10 + roundBonus;
 
         GameObject hpGo = new GameObject("PieceHPText", typeof(TextMeshPro));
         hpGo.transform.position = this.transform.position + new Vector3(0f, 1.15f, 0f);
@@ -301,8 +285,10 @@ public class TileData : MonoBehaviour
         pieceHpText.fontSize = 6f;
         pieceHpText.fontStyle = FontStyles.Bold;
         pieceHpText.color = Color.white;
+
         UpdateHealthVisual();
     }
+
 
     // Hàm tiện ích để cập nhật ngay chữ máu trên đầu (dùng khi hồi máu ở Cửa Hàng Thương Nhân)
     public void UpdateHealthVisual()
@@ -364,17 +350,16 @@ public class TileData : MonoBehaviour
         }
     }
 
-    // Bật cảnh báo nguy hiểm (Tô màu đỏ cam cảnh báo kẻ địch sắp lao tới)
-    public void SetDangerWarning(bool active)
+    public void SetDangerWarning(bool active, Color? customColor = null)
     {
         isTelegraphedDanger = active;
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
         if (sr != null)
         {
             if (active)
-                sr.color = new Color(0.95f, 0.35f, 0.15f, 1f); // Đỏ cam rực cảnh báo!
+                sr.color = customColor ?? new Color(0.95f, 0.35f, 0.15f, 1f); // Đỏ cam mặc định, hoặc màu tùy chỉnh
             else
-                sr.color = originalColor; // Trả về màu ô cờ gốc
+                sr.color = originalColor;
         }
     }
 
