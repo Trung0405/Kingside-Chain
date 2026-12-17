@@ -10,21 +10,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
-  m_Name: PawnCardData
+  m_Name: The Bishop - Nova
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  cardName: The Pawn
-  energyCost: 1
-  attackPower: 3
+  cardName: 'The Bishop - Nova '
+  energyCost: 2
+  attackPower: 8
   healthPower: 0
-  cardIcon: {fileID: -2725063430428629995, guid: 63c293469dbad9e4ea67261380357b6f, type: 3}
-  description: "Vua vung ki\u1EBFm ch\xE9m 1 k\u1EBB \u0111\u1ECBch \u1EDF \xF4 li\u1EC1n
-    k\u1EC1."
-  cardSuit: 0
+  cardIcon: {fileID: -1839471085026453670, guid: 9f5ace22b0f461d439e006f4d1045894, type: 3}
+  description: "[H\u1EC7 T\u01B0\u1EE3ng - B\xF9ng N\u1ED5 Ph\xE9p]\nB\u1EAFn tia
+    ph\xE9p ch\xE9o ph\xE1t n\u1ED5 khi ch\u1EA1m m\u1EE5c ti\xEAu, g\xE2y 50% s\xE1t
+    th\u01B0\u01A1ng lan ra 4 \xF4 xung quanh."
+  cardSuit: 2
   queenBuffLevel: 0
   maxNormalBuffLevel: 5
-  attackBonusPerLevel: 2
+  attackBonusPerLevel: 3
   isEvolved: 0
   evolvedCardName: 
   evolvedBaseAttack: 0
   evolvedDescription: 
-  rarity: 0
+  rarity: 2
+  skillPattern: 5

@@ -10,18 +10,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
-  m_Name: KnighrCardData
+  m_Name: The Knight - Slam
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  cardName: The Knight
+  cardName: The Knight - Slam
   energyCost: 2
-  attackPower: 5
+  attackPower: 7
   healthPower: 0
   cardIcon: {fileID: 1661773987684455370, guid: 055022123613b4d438b6184e8263d4ac, type: 3}
-  description: "Vua c\u01B0\u1EE1i ng\u1EF1a nh\u1EA3y h\xECnh ch\u1EEF L t\u1EDBi
-    \xF4 ch\u1EC9 \u0111\u1ECBnh, gi\u1EABm s\xE1t th\u01B0\u01A1ng k\u1EBB \u0111\u1ECBch
-    t\u1EA1i \u0111i\u1EC3m \u0111\xE1p."
+  description: "[H\u1EC7 M\xE3 - D\u1EADm Ch\u1EA5n \u0110\u1ED9ng]\nNh\u1EA3y ch\u1EEF
+    L t\u1EDBi \xF4 ch\u1EC9 \u0111\u1ECBnh, t\u1EA1o s\xF3ng xung k\xEDch g\xE2y
+    50% s\xE1t th\u01B0\u01A1ng lan ra 4 \xF4 xung quanh \u0111i\u1EC3m \u0111\xE1p."
   cardSuit: 1
-  isQueenBuffed: 0
-  buffedAttackBonus: 5
-  buffedDescription: "Buff H\u1EADu: T\u0103ng ph\u1EA1m vi gi\u1EABm n\u1ED5 lan
-    ra c\xE1c \xF4 xung quanh."
+  queenBuffLevel: 0
+  maxNormalBuffLevel: 5
+  attackBonusPerLevel: 2
+  isEvolved: 0
+  evolvedCardName: 
+  evolvedBaseAttack: 0
+  evolvedDescription: 
+  rarity: 1
+  skillPattern: 4

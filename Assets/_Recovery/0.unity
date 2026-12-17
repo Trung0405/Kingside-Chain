@@ -5257,7 +5257,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 543.2469, y: 29.55899}
+  m_AnchoredPosition: {x: 543.2469, y: 29.55896}
   m_SizeDelta: {x: -1534.691, y: -490.607}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1115816888
@@ -6275,6 +6275,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f288fa4f37ff9444899ef5ac36c4cdc8, type: 2}
   - {fileID: 11400000, guid: e61d0fedd5a9c554386df58f93d0eeeb, type: 2}
   - {fileID: 11400000, guid: a43ceae4342594f4699cf46f4b806053, type: 2}
+  - {fileID: 11400000, guid: 3b03fc990f967ce4e98967a5d5b64778, type: 2}
+  - {fileID: 11400000, guid: 38d70c025a9ef43449ceb0069ff1c685, type: 2}
+  - {fileID: 11400000, guid: f5ba422ca52b2394aa55f0f2f04f9a13, type: 2}
+  - {fileID: 11400000, guid: fd16229d56cadab479b43c40f299f578, type: 2}
+  - {fileID: 11400000, guid: 2ed37f6e50bb7a042845b6e4bab4b097, type: 2}
+  - {fileID: 11400000, guid: 8241a1710cb4c64498c0ed126f25a526, type: 2}
   rewardPanel: {fileID: 1100540218}
   cardOptionButtons:
   - {fileID: 1219921444}

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
+  m_Name: The Rook - Fire
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  cardName: The Rook - Fire
+  energyCost: 3
+  attackPower: 12
+  healthPower: 0
+  cardIcon: {fileID: 5100569160730615680, guid: 9dcf9d9b89dc6514cb70b82be794afc4, type: 3}
+  description: "[H\u1EC7 Xe - Ph\xE1o \u0110\xE0i Th\u1EB3ng]\nKhai h\u1ECFa \u0111\u1EA1i
+    b\xE1c theo \u0111\u01B0\u1EDDng th\u1EB3ng ngang ho\u1EB7c d\u1ECDc t\u1EDBi
+    m\u1EE5c ti\xEAu \u0111\u1EA7u ti\xEAn."
+  cardSuit: 3
+  queenBuffLevel: 0
+  maxNormalBuffLevel: 5
+  attackBonusPerLevel: 2
+  isEvolved: 0
+  evolvedCardName: 
+  evolvedBaseAttack: 0
+  evolvedDescription: 
+  rarity: 0
+  skillPattern: 0

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
+  m_Name: The Pawn - Sweep
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  cardName: The Pawn - Sweep
+  energyCost: 1
+  attackPower: 5
+  healthPower: 0
+  cardIcon: {fileID: -2725063430428629995, guid: 63c293469dbad9e4ea67261380357b6f, type: 3}
+  description: "[H\u1EC7 T\u1ED1t - Ch\xE9m Qu\xE9t Ngang]\nVung \u0111ao qu\xE9t
+    r\u1ED9ng m\u1ED9t v\xF2ng cung ngang, ch\xE9m tr\xFAng m\u1EE5c ti\xEAu ch\xEDnh
+    c\xF9ng 2 \xF4 tr\xE1i v\xE0 ph\u1EA3i."
+  cardSuit: 0
+  queenBuffLevel: 0
+  maxNormalBuffLevel: 5
+  attackBonusPerLevel: 2
+  isEvolved: 0
+  evolvedCardName: 
+  evolvedBaseAttack: 0
+  evolvedDescription: 
+  rarity: 1
+  skillPattern: 2

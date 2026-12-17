@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
+  m_Name: The Knight - Jump
+  m_EditorClassIdentifier: Assembly-CSharp::CardData
+  cardName: The Knight - Jump
+  energyCost: 2
+  attackPower: 7
+  healthPower: 0
+  cardIcon: {fileID: 1661773987684455370, guid: 055022123613b4d438b6184e8263d4ac, type: 3}
+  description: "[H\u1EC7 M\xE3 - \u0110\u1ED9t K\xEDch Nh\u1EA3y L]\nVua c\u01B0\u1EE1i
+    ng\u1EF1a nh\u1EA3y h\xECnh ch\u1EEF L t\u1EDBi \xF4 ch\u1EC9 \u0111\u1ECBnh,
+    g\xE2y s\xE1t th\u01B0\u01A1ng k\u1EBB \u0111\u1ECBch t\u1EA1i \u0111i\u1EC3m
+    \u0111\xE1p."
+  cardSuit: 1
+  queenBuffLevel: 0
+  maxNormalBuffLevel: 5
+  attackBonusPerLevel: 2
+  isEvolved: 0
+  evolvedCardName: 
+  evolvedBaseAttack: 0
+  evolvedDescription: 
+  rarity: 0
+  skillPattern: 0

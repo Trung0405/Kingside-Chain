@@ -10,15 +10,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 566214a9593487b469ff214838140d34, type: 3}
-  m_Name: RookCardData
+  m_Name: The Rook - Pierce
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  cardName: The Rook
+  cardName: The Rook - Pierce
   energyCost: 3
-  attackPower: 7
+  attackPower: 12
   healthPower: 0
   cardIcon: {fileID: 5100569160730615680, guid: 9dcf9d9b89dc6514cb70b82be794afc4, type: 3}
-  description: "\u0110\u1EADp th\u1EB3ng theo h\xE0ng d\u1ECDc ho\u1EB7c ngang t\u1EDBi
-    m\u1EE5c ti\xEAu, \u0111\u1EA9y l\xF9i v\xE0 g\xE2y s\xE1t th\u01B0\u01A1ng."
+  description: "[H\u1EC7 Xe - Ph\xE1o Xuy\xEAn Gi\xE1p]\nB\u1EAFn lu\u1ED3ng \u0111\u1EA1n
+    xuy\xEAn ph\xE1 theo \u0111\u01B0\u1EDDng th\u1EB3ng, g\xE2y s\xE1t th\u01B0\u01A1ng
+    cho m\u1EE5c ti\xEAu \u0111\u1EA7u ti\xEAn l\u1EABn k\u1EBB \u0111\u1ECBch \u0111\u1EE9ng
+    ngay ph\xEDa sau"
   cardSuit: 3
   queenBuffLevel: 0
   maxNormalBuffLevel: 5
@@ -27,3 +29,5 @@ MonoBehaviour:
   evolvedCardName: 
   evolvedBaseAttack: 0
   evolvedDescription: 
+  rarity: 2
+  skillPattern: 6
