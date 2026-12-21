@@ -838,25 +838,29 @@ public class GridManager : MonoBehaviour
         }
 
         // 3. HỆ TỐT & HỆ TƯỢNG: Gây sát thương trực tiếp
+        // Gây sát thương chính lên mục tiêu đã chọn
         targetTile.TakeDamage(damage);
-        int splashDmg = Mathf.Max(1, damage / 2);
+        int splashDmg = Mathf.Max(1, damage / 2); // Sát thương lan bằng 50% sát thương gốc
 
+        // KÍCH HOẠT HIỆU ỨNG CỦA 6 CHIÊU THỨC MỚI
         switch (card.skillPattern)
         {
             case SkillPattern.PawnThrust:
             case SkillPattern.RookPiercing:
+                // Đâm xuyên / Bắn xuyên thấu thêm 1 ô ngay phía sau mục tiêu
                 int dirX = Mathf.Clamp(targetTile.gridX - kingTile.gridX, -1, 1);
                 int dirY = Mathf.Clamp(targetTile.gridY - kingTile.gridY, -1, 1);
                 DamageEnemyAt(targetTile.gridX + dirX, targetTile.gridY + dirY, damage);
                 break;
 
             case SkillPattern.PawnSweep:
+                // Chém quét ngang sang 2 ô bên trái và bên phải mục tiêu
                 DamageEnemyAt(targetTile.gridX - 1, targetTile.gridY, damage);
                 DamageEnemyAt(targetTile.gridX + 1, targetTile.gridY, damage);
                 break;
 
             case SkillPattern.PawnVampiric:
-                // Hồi +3 HP cho Vua Ta (không vượt quá máu tối đa)
+                // Kiếm hút máu: Hồi ngay +3 HP cho Vua Ta (không vượt quá máu tối đa)
                 savedPlayerKingHP = Mathf.Min(maxPlayerKingHP, savedPlayerKingHP + 3);
                 kingTile.currentPieceHP = savedPlayerKingHP;
                 kingTile.UpdateHealthVisual();
@@ -864,15 +868,14 @@ public class GridManager : MonoBehaviour
 
             case SkillPattern.KnightLeap:
             case SkillPattern.BishopNova:
+                // Dậm chấn động / Bùng nổ phép lan 4 ô xung quanh điểm trúng đòn
                 DamageEnemyAt(targetTile.gridX + 1, targetTile.gridY, splashDmg);
                 DamageEnemyAt(targetTile.gridX - 1, targetTile.gridY, splashDmg);
                 DamageEnemyAt(targetTile.gridX, targetTile.gridY + 1, splashDmg);
                 DamageEnemyAt(targetTile.gridX, targetTile.gridY - 1, splashDmg);
                 break;
         }
-
         return true;
-    
     }
 
     void DamageEnemyAt(int x, int y, int dmg)
