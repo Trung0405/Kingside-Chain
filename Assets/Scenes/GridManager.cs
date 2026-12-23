@@ -838,7 +838,7 @@ public class GridManager : MonoBehaviour
         TileData kingTile = GetPlayerKingTile();
         if (kingTile == null || targetTile == null || card == null) return false;
 
-        int damage = card.GetFinalAttack();
+        int damage = card.GetFinalAttack() + kingTile.bonusStrength;
 
         // 1. HỆ MÃ (KNIGHT): Nhảy chữ L tới ô chỉ định (Trống hoặc có Địch đều nhảy được)
         if (card.cardSuit == CardSuit.Knight)
@@ -947,25 +947,13 @@ public class GridManager : MonoBehaviour
     {
         int splashDmg = Mathf.Max(1, damage / 2);
 
+        // 1. Xử lý hình dạng chiêu thức (AOE, Xuyên thấu, Hút máu)
         switch (card.skillPattern)
         {
             case SkillPattern.PawnThrust:
                 int tDirX = Mathf.Clamp(targetTile.gridX - kingTile.gridX, -1, 1);
                 int tDirY = Mathf.Clamp(targetTile.gridY - kingTile.gridY, -1, 1);
                 DamageEnemyAt(targetTile.gridX + tDirX, targetTile.gridY + tDirY, damage);
-                break;
-
-            case SkillPattern.RookPiercing:
-                int rDirX = Mathf.Clamp(targetTile.gridX - kingTile.gridX, -1, 1);
-                int rDirY = Mathf.Clamp(targetTile.gridY - kingTile.gridY, -1, 1);
-                int cx = targetTile.gridX + rDirX;
-                int cy = targetTile.gridY + rDirY;
-                while (cx >= 0 && cx < width && cy >= 0 && cy < height)
-                {
-                    DamageEnemyAt(cx, cy, damage);
-                    cx += rDirX;
-                    cy += rDirY;
-                }
                 break;
 
             case SkillPattern.PawnSweep:
@@ -996,6 +984,22 @@ public class GridManager : MonoBehaviour
                     }
                 }
                 break;
+        }
+
+        // 2. Xử lý hiệu ứng bất lợi độc lập (nếu mục tiêu vẫn còn sống sau đòn đánh)
+        if (targetTile.currentPiece != PieceType.None && card.statusEffect != CardStatusEffect.None)
+        {
+            int val = Mathf.Max(1, card.statusValue); // Mặc định tối thiểu 1 nếu quên nhập số
+            switch (card.statusEffect)
+            {
+                case CardStatusEffect.Bleed: targetTile.AddBleed(val); break;
+                case CardStatusEffect.Vulnerable: targetTile.ApplyVulnerable(val); break;
+                case CardStatusEffect.Stunned: targetTile.ApplyStun(val); break;
+                case CardStatusEffect.Slowed: targetTile.ApplySlow(val); break;
+                case CardStatusEffect.Burn: targetTile.AddBurn(val); break;
+                case CardStatusEffect.Fear: targetTile.ApplyFear(val); break;
+                case CardStatusEffect.Paralyzed: targetTile.ApplyParalyze(val); break;
+            }
         }
     }
 

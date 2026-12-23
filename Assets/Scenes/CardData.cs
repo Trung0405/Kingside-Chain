@@ -27,6 +27,19 @@ public enum SkillPattern
     RookPiercing    // Hệ Xe: Pháo bắn xuyên thủng thêm 1 ô phía sau
 }
 
+// Hiệu ứng độc lập — Bất kỳ lá bài nào cũng có thể gắn được!
+public enum CardStatusEffect
+{
+    None,
+    Bleed,              // Chảy máu (Tốt chủ đạo)
+    Vulnerable,         // Suy yếu +50% sát thương (Tốt chủ đạo)
+    Stunned,            // Choáng mất lượt (Mã chủ đạo)
+    Slowed,             // Làm chậm tầm di chuyển (Mã chủ đạo)
+    Burn,               // Thiêu đốt + cháy lan (Tượng chủ đạo)
+    Fear,               // Hoảng sợ bỏ chạy (Tượng chủ đạo)
+    Paralyzed           // Tê liệt khóa chiêu đặc biệt (Xe chủ đạo)
+}
+
 
 [CreateAssetMenu(fileName = "NewChessSkillCard", menuName = "Kingside Chain/Chess Skill Card")]
 public class CardData : ScriptableObject
@@ -59,6 +72,10 @@ public class CardData : ScriptableObject
     [Header("Độ Hiếm Gacha")]
     public CardRarity rarity = CardRarity.Common;
     public SkillPattern skillPattern = SkillPattern.Standard;
+
+    [Header("Hiệu Ứng Bất Lợi Kèm Theo (Tùy Chọn)")]
+    public CardStatusEffect statusEffect = CardStatusEffect.None;
+    public int statusValue = 0; // Số điểm cộng dồn (Bleed/Burn) hoặc số lượt (Stun/Slow/Fear/Paralyze)
 
     public bool AddNormalQueenBuff()
     {

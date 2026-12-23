@@ -9521,7 +9521,7 @@ MonoBehaviour:
   endTurnButton: {fileID: 893679005}
   endTurnButtonImage: {fileID: 893679006}
   testCurrentMana: 0
-  maxMovePoints: 3
+  maxMovePoints: 1
   movePointsText: {fileID: 198313167}
 --- !u!4 &1911020402
 Transform:

@@ -32,6 +32,83 @@ public class TileData : MonoBehaviour
     public int currentPieceHP = 30;
     private TextMeshPro pieceHpText; // Chữ 3D hiển thị máu bay trên đỉnh đầu quân cờ
 
+    [Header("Hệ Thống Buffs & Debuffs Toàn Diện")]
+    public int currentShield = 0;       // Buff: Giáp Khiên (Hấp thụ sát thương trước HP)
+    public int bonusStrength = 0;       // Buff: Cường Hóa (+Sát thương trực tiếp)
+
+    // Hệ Tốt (Pawn)
+    public int bleedStacks = 0;         // Chảy máu (Mất HP đầu lượt bằng số stack, xuyên giáp)
+    public int vulnerableTurns = 0;     // Suy yếu (Nhận +50% sát thương)
+
+    // Hệ Mã (Knight)
+    public int stunnedTurns = 0;        // Choáng (Mất lượt hoàn toàn)
+    public int slowedTurns = 0;         // Làm chậm (Bị giới hạn di chuyển tối đa 1 ô)
+
+    // Hệ Tượng (Bishop)
+    public int burnStacks = 0;          // Thiêu đốt (Mất HP cuối lượt + cháy lan)
+    public int fearTurns = 0;           // Hoảng sợ (Tự chạy lùi ra xa Vua Ta, không tấn công)
+
+    // Hệ Xe (Rook)
+    public int paralyzedTurns = 0;      // Tê liệt (Khóa hoàn toàn chiêu thức đặc biệt)
+
+    public void ClearAllStatuses()
+    {
+        currentShield = 0;
+        bonusStrength = 0;
+        bleedStacks = 0;
+        vulnerableTurns = 0;
+        stunnedTurns = 0;
+        slowedTurns = 0;
+        burnStacks = 0;
+        fearTurns = 0;
+        paralyzedTurns = 0;
+    }
+
+    // Các hàm gắn hiệu ứng nhanh gọn để gọi từ lá bài
+    public void AddShield(int val)
+    {
+        currentShield += val; UpdateHealthVisual();
+    }
+
+    public void AddStrength(int val)
+    {
+        bonusStrength += val; UpdateHealthVisual();
+    }
+
+    public void AddBleed(int stacks)
+    {
+        bleedStacks += stacks; UpdateHealthVisual();
+    }
+
+    public void ApplyVulnerable(int turns)
+    {
+        vulnerableTurns = Mathf.Max(vulnerableTurns, turns); UpdateHealthVisual();
+    }
+
+    public void ApplyStun(int turns)
+    {
+        stunnedTurns = Mathf.Max(stunnedTurns, turns); UpdateHealthVisual();
+    }
+
+    public void ApplySlow(int turns)
+    {
+        slowedTurns = Mathf.Max(slowedTurns, turns); UpdateHealthVisual();
+    }
+
+    public void AddBurn(int stacks)
+    {
+        burnStacks += stacks; UpdateHealthVisual();
+    }
+
+    public void ApplyFear(int turns)
+    {
+        fearTurns = Mathf.Max(fearTurns, turns); UpdateHealthVisual();
+    }
+
+    public void ApplyParalyze(int turns)
+    {
+        paralyzedTurns = Mathf.Max(paralyzedTurns, turns); UpdateHealthVisual();
+    }
 
     void Awake()
     {
@@ -248,6 +325,7 @@ public class TileData : MonoBehaviour
 
     public void SetupPieceHealth(PieceType type, PieceFaction faction)
     {
+
         if (pieceHpText != null)
         {
             Destroy(pieceHpText.gameObject);
@@ -293,39 +371,73 @@ public class TileData : MonoBehaviour
     // Hàm tiện ích để cập nhật ngay chữ máu trên đầu (dùng khi hồi máu ở Cửa Hàng Thương Nhân)
     public void UpdateHealthVisual()
     {
-        if (pieceHpText != null)
-        {
-            pieceHpText.text = $"♥ {currentPieceHP}{GetPieceTagText()}";
-        }
+        if (pieceHpText == null) return;
+
+        string shieldStr = (currentShield > 0) ? $" <color=#00FFFF>[+{currentShield} Giáp]</color>" : "";
+
+        string statusStr = "";
+        if (bonusStrength > 0) statusStr += $" <color=#FFA500>[+{bonusStrength} Công]</color>";
+        if (bleedStacks > 0) statusStr += $" <color=#EF4444>[Máu -{bleedStacks}]</color>";
+        if (vulnerableTurns > 0) statusStr += $" <color=#F43F5E>[Yếu {vulnerableTurns}]</color>";
+        if (stunnedTurns > 0) statusStr += $" <color=#FACC15>[Choáng {stunnedTurns}]</color>";
+        if (slowedTurns > 0) statusStr += $" <color=#38BDF8>[Chậm {slowedTurns}]</color>";
+        if (burnStacks > 0) statusStr += $" <color=#FB923C>[Cháy -{burnStacks}]</color>";
+        if (fearTurns > 0) statusStr += $" <color=#C084FC>[Sợ {fearTurns}]</color>";
+        if (paralyzedTurns > 0) statusStr += $" <color=#A3E635>[Tê Liệt {paralyzedTurns}]</color>";
+
+        string statusLine = string.IsNullOrEmpty(statusStr) ? "" : $"\n<size=52%>{statusStr.Trim()}</size>";
+
+        pieceHpText.text = $"♥ {currentPieceHP}{shieldStr}{GetPieceTagText()}{statusLine}";
     }
 
     public void TakeDamage(int damageAmount)
     {
-        // >>> ĐỒNG BỘ NGAY LẬP TỨC MÁU VUA TA VÀO GRIDMANAGER MỖI KHI MẤT MÁU <<<
+        if (currentPiece == PieceType.None || currentFaction == PieceFaction.Neutral) return;
+
+        // 1. Nếu đang dính Debuff Suy Yếu (Vulnerable) -> Nhận thêm +50% sát thương!
+        int finalDamage = damageAmount;
+        if (vulnerableTurns > 0 && finalDamage > 0)
+        {
+            finalDamage = Mathf.CeilToInt(finalDamage * 1.5f);
+        }
+
+        // 2. Hấp thụ sát thương vào Giáp Khiên (Shield) trước khi trừ vào HP!
+        if (currentShield > 0 && finalDamage > 0)
+        {
+            if (currentShield >= finalDamage)
+            {
+                currentShield -= finalDamage;
+                finalDamage = 0;
+            }
+            else
+            {
+                finalDamage -= currentShield;
+                currentShield = 0;
+            }
+        }
+
+        // 3. Trừ máu ĐÚNG 1 LẦN duy nhất
+        currentPieceHP -= finalDamage;
+
+        // Đồng bộ ngay máu Vua Ta vào GridManager
         if (currentPiece == PieceType.King && currentFaction == PieceFaction.Player && GridManager.Instance != null)
         {
             GridManager.Instance.savedPlayerKingHP = Mathf.Max(0, currentPieceHP);
         }
 
-        if (currentPiece == PieceType.None || currentFaction == PieceFaction.Neutral) return;
-
-        currentPieceHP -= damageAmount;
-        Debug.Log($"<color=orange>[Giao Tranh] {currentFaction}_{currentPiece} tại ({gridX},{gridY}) nhận {damageAmount} sát thương! HP còn lại: {Mathf.Max(0, currentPieceHP)}</color>");
+        Debug.Log($"<color=orange>[Giao Tranh] {currentFaction}_{currentPiece} tại ({gridX},{gridY}) nhận {finalDamage} sát thương! HP còn lại: {Mathf.Max(0, currentPieceHP)}</color>");
 
         if (currentPieceHP <= 0)
         {
-            // Lưu lại thông tin quân vừa chết trước khi xóa ô cờ
             PieceType deadPiece = currentPiece;
             PieceFaction deadFaction = currentFaction;
 
             SetPiece(PieceType.None, PieceFaction.Neutral);
 
-            // >>> KIỂM TRA ĐIỀU KIỆN THẮNG / THUA TRẬN ĐẤU <<<
             if (deadPiece == PieceType.King)
             {
                 if (deadFaction == PieceFaction.Enemy)
                 {
-                    // HẠ GỤC VUA ĐỊCH -> THẮNG TRẬN & TỰ ĐỘNG QUA ROUND CAMPAIGN MỚI!
                     Debug.Log("<color=lime>[CHIẾN THẮNG] Đã tiêu diệt Vua Địch! Chuyển sang Round tiếp theo...</color>");
                     if (GridManager.Instance != null)
                     {
@@ -334,7 +446,6 @@ public class TileData : MonoBehaviour
                 }
                 else if (deadFaction == PieceFaction.Player)
                 {
-                    // VUA TA HẾT MÁU -> THẤT BẠI!
                     Debug.Log("<color=red>[THẤT BẠI] Vua Ta đã tử trận! Trận đấu kết thúc.</color>");
                     if (GridManager.Instance != null)
                     {
@@ -346,9 +457,9 @@ public class TileData : MonoBehaviour
         else if (pieceHpText != null)
         {
             UpdateHealthVisual();
-
         }
     }
+
 
     public void SetDangerWarning(bool active, Color? customColor = null)
     {
@@ -374,5 +485,33 @@ public class TileData : MonoBehaviour
         return "";
     }
 
+    // Gây sát thương chuẩn (xuyên Giáp & không kích hoạt lại Vulnerable — dùng cho Bleed & Burn)
+    public void TakeTrueDamage(int dmg)
+    {
+        if (currentPiece == PieceType.None || dmg <= 0) return;
+        currentPieceHP -= dmg;
+        if (currentPiece == PieceType.King && currentFaction == PieceFaction.Player && GridManager.Instance != null)
+            GridManager.Instance.savedPlayerKingHP = Mathf.Max(0, currentPieceHP);
 
+        if (currentPieceHP <= 0)
+            TakeDamage(999); // Kích hoạt luồng chết & thưởng Vàng chuẩn sẵn có
+        else
+            UpdateHealthVisual();
+    }
+
+    // Chép toàn bộ Buffs/Debuffs từ ô cũ sang ô mới khi quân cờ di chuyển
+    public void CopyStatusesFrom(TileData source)
+    {
+        if (source == null) return;
+        currentShield = source.currentShield;
+        bonusStrength = source.bonusStrength;
+        bleedStacks = source.bleedStacks;
+        vulnerableTurns = source.vulnerableTurns;
+        stunnedTurns = source.stunnedTurns;
+        slowedTurns = source.slowedTurns;
+        burnStacks = source.burnStacks;
+        fearTurns = source.fearTurns;
+        paralyzedTurns = source.paralyzedTurns;
+        UpdateHealthVisual();
+    }
 }
