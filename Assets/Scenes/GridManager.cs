@@ -675,6 +675,7 @@ public class GridManager : MonoBehaviour
                 {
                     // 1. Lưu lại lượng máu thực tế của Vua ngay trên ô cũ
                     int currentKingHp = selectedKingTile.currentPieceHP;
+                    int currentKingShield = selectedKingTile.currentShield; // 1. Lưu lại Giáp hiện tại
 
                     // 2. Xóa Vua ở ô cũ và đặt Vua sang ô mới
                     selectedKingTile.SetPiece(PieceType.None, PieceFaction.Neutral);
@@ -682,6 +683,7 @@ public class GridManager : MonoBehaviour
 
                     // 3. Ép lại đúng lượng máu thực tế cho ô mới & đồng bộ savedPlayerKingHP
                     clickedTile.currentPieceHP = currentKingHp;
+                    clickedTile.currentShield = currentKingShield;
                     clickedTile.UpdateHealthVisual();
                     savedPlayerKingHP = currentKingHp;
 
@@ -764,18 +766,24 @@ public class GridManager : MonoBehaviour
         return null;
     }
 
-    // 2. KIỂM TRA XEM Ô MỤC TIÊU CÓ NẰM TRONG TẦM ĐÁNH CỦA HỆ BÀI (TỐT/MÃ/TƯỢNG/XE) KHÔNG
-    public bool IsTileInCardRange(CardSuit suit, TileData targetTile)
+    // 2. KIỂM TRA XEM Ô MỤC TIÊU CÓ NẰM TRONG TẦM ĐÁNH CỦA LÁ BÀI KHÔNG
+    public bool IsTileInCardRange(CardData card, TileData targetTile)
     {
         TileData kingTile = GetPlayerKingTile();
-        if (kingTile == null || targetTile == null) return false;
+        if (card == null || kingTile == null || targetTile == null) return false;
+
+        // Cho phép lá bài tạo Giáp (PawnGuard) thả trực tiếp lên ô của Vua Ta!
+        if (card.skillPattern == SkillPattern.PawnGuard)
+        {
+            return targetTile == kingTile;
+        }
 
         int dx = Mathf.Abs(targetTile.gridX - kingTile.gridX);
         int dy = Mathf.Abs(targetTile.gridY - kingTile.gridY);
 
         if (dx == 0 && dy == 0) return false; // Không tự đánh vào chính mình
 
-        switch (suit)
+        switch (card.cardSuit)
         {
             case CardSuit.Pawn:
                 // Hệ Tốt (Kiếm cận chiến): Đánh được 8 ô liền kề xung quanh Vua
@@ -798,11 +806,11 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    public void HighlightCardAttackRange(bool show, CardSuit suit)
+    public void HighlightCardAttackRange(bool show, CardData card)
     {
         ClearMoveHighlights(true);
 
-        if (!show || gridMatrix == null) return;
+        if (!show || card == null || gridMatrix == null) return;
 
         for (int x = 0; x < width; x++)
         {
@@ -810,14 +818,18 @@ public class GridManager : MonoBehaviour
             {
                 if (gridMatrix[x, y] == null) continue;
                 TileData tile = gridMatrix[x, y].GetComponent<TileData>();
-                if (tile != null && IsTileInCardRange(suit, tile))
+                if (tile != null && IsTileInCardRange(card, tile))
                 {
                     Color rangeColor;
-                    if (tile.currentFaction == PieceFaction.Enemy)
+                    if (card.skillPattern == SkillPattern.PawnGuard && tile.currentFaction == PieceFaction.Player)
+                    {
+                        rangeColor = new Color(0.1f, 0.85f, 1f, 1f); // Xanh Lơ: Ô Vua Ta nhận Giáp Khiên!
+                    }
+                    else if (tile.currentFaction == PieceFaction.Enemy)
                     {
                         rangeColor = new Color(1f, 0.25f, 0.25f, 1f); // Đỏ rực: Mục tiêu tấn công
                     }
-                    else if (suit == CardSuit.Knight && tile.currentFaction == PieceFaction.Neutral)
+                    else if (card.cardSuit == CardSuit.Knight && tile.currentFaction == PieceFaction.Neutral)
                     {
                         rangeColor = new Color(0.2f, 0.9f, 0.6f, 1f); // Xanh ngọc: Ô trống Mã nhảy tới được!
                     }
@@ -833,10 +845,20 @@ public class GridManager : MonoBehaviour
     }
 
 
+
     public bool ExecuteCardSkill(CardData card, TileData targetTile)
     {
         TileData kingTile = GetPlayerKingTile();
         if (kingTile == null || targetTile == null || card == null) return false;
+
+        // 0. LÁ BÀI PHÒNG THỦ / TẠO GIÁP (PawnGuard): Thả lên Vua Ta để nhận +8 Giáp Khiên!
+        if (card.skillPattern == SkillPattern.PawnGuard)
+        {
+            if (targetTile != kingTile) return false; // Bắt buộc thả trúng Vua Ta
+            kingTile.AddShield(8);
+            Debug.Log("<color=cyan>[Phòng Thủ] Vua Ta nhận +8 Giáp Khiên!</color>");
+            return true;
+        }
 
         int damage = card.GetFinalAttack() + kingTile.bonusStrength;
 

@@ -22,6 +22,7 @@ public enum SkillPattern
     PawnThrust,     // Hệ Tốt: Đâm xuyên thêm 1 ô phía sau mục tiêu
     PawnSweep,      // Hệ Tốt: Chém quét lan sang 2 ô trái/phải mục tiêu
     PawnVampiric,   // Hệ Tốt: Chém hút máu (Hồi +3 HP cho Vua Ta khi trúng đòn)
+    PawnGuard,      // Tạo +8 Giáp Khiên cho Vua Ta
     KnightLeap,     // Hệ Mã: Nhảy chấn động nổ lan 4 ô xung quanh
     BishopNova,     // Hệ Tượng: Bắn nổ phép lan 4 ô xung quanh
     RookPiercing    // Hệ Xe: Pháo bắn xuyên thủng thêm 1 ô phía sau

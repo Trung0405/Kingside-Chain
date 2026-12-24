@@ -270,7 +270,7 @@ public class CardDisplay : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         // Bật vùng sáng tầm đánh chuẩn cờ vua của hệ bài này
         if (GridManager.Instance != null && cardData != null)
         {
-            GridManager.Instance.HighlightCardAttackRange(true, cardData.cardSuit);
+            GridManager.Instance.HighlightCardAttackRange(true, cardData);
         }
     }
 
@@ -320,7 +320,7 @@ public class CardDisplay : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         // Tắt vùng sáng tầm đánh trên bàn cờ
         if (GridManager.Instance != null)
         {
-            GridManager.Instance.HighlightCardAttackRange(false, CardSuit.Pawn);
+            GridManager.Instance.HighlightCardAttackRange(false, cardData);
         }
 
         var deck = FindAnyObjectByType<DeckManager>();
@@ -350,15 +350,21 @@ public class CardDisplay : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
             if (Physics.Raycast(ray, out hit, 100f))
             {
-                TileData targetTile = hit.collider.GetComponent<TileData>();
+                // Dùng GetComponentInParent để thả trúng ô cờ hay thả trúng đầu quân Vua đều nhận!
+                TileData targetTile = hit.collider.GetComponentInParent<TileData>();
                 if (targetTile != null && GridManager.Instance != null)
                 {
-                    bool inRange = GridManager.Instance.IsTileInCardRange(cardData.cardSuit, targetTile);
+                    bool inRange = GridManager.Instance.IsTileInCardRange(cardData, targetTile);
 
-                    // Ngoại lệ: Hệ Mã (Knight) cho phép thả cả vào ô trống (Neutral) lẫn ô có Địch (Enemy)
-                    bool isValidTarget = (cardData.cardSuit == CardSuit.Knight)
-                        ? (targetTile.currentFaction != PieceFaction.Player)
-                        : (targetTile.currentFaction == PieceFaction.Enemy);
+                    // Ngoại lệ:
+                    // - Lá tạo Giáp (PawnGuard): thả vào phe Ta (Player)
+                    // - Hệ Mã (Knight): thả vào ô trống hoặc địch
+                    // - Các lá còn lại: thả vào địch (Enemy)
+                    bool isValidTarget = (cardData.skillPattern == SkillPattern.PawnGuard)
+                        ? (targetTile.currentFaction == PieceFaction.Player)
+                        : (cardData.cardSuit == CardSuit.Knight)
+                            ? (targetTile.currentFaction != PieceFaction.Player)
+                            : (targetTile.currentFaction == PieceFaction.Enemy);
 
                     if (inRange && isValidTarget && GridManager.Instance.ExecuteCardSkill(cardData, targetTile))
                     {
