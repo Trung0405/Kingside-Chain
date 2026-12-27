@@ -418,6 +418,12 @@ public class TileData : MonoBehaviour
 
         // 3. Trừ máu ĐÚNG 1 LẦN duy nhất
         currentPieceHP -= finalDamage;
+        // Rung màn hình tạo cảm giác va chạm (đòn mạnh >= 8 sát thương rung mạnh hơn!)
+        if (CameraShake.Instance != null && finalDamage > 0)
+        {
+            float power = (finalDamage >= 8) ? 0.22f : 0.10f;
+            CameraShake.Instance.Shake(0.15f, power);
+        }
 
         // Đồng bộ ngay máu Vua Ta vào GridManager
         if (currentPiece == PieceType.King && currentFaction == PieceFaction.Player && GridManager.Instance != null)
@@ -458,6 +464,7 @@ public class TileData : MonoBehaviour
         {
             UpdateHealthVisual();
         }
+
     }
 
 
