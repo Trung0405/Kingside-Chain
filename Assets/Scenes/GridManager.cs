@@ -74,6 +74,9 @@ public class GridManager : MonoBehaviour
                 TileData tile = gridMatrix[x, y].GetComponent<TileData>();
                 if (tile == null || tile.currentFaction != PieceFaction.Enemy) continue;
 
+                // 1. Tô màu cam mờ toàn bộ các ô quân đặc biệt có thể nhảy/vươn tới
+                ShowEnemyPotentialRange(tile);
+
                 if (tile.currentPiece == PieceType.Rook)
                     PlanRookCharge(tile, kingTile);
                 else if (tile.currentPiece == PieceType.Knight)
@@ -84,7 +87,6 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    // 1. XE ĐỊCH: Nếu thẳng hàng/cột thì húc thẳng tới Vua; nếu lệch thì trượt tới đúng giao điểm khóa góc!
     // 1. XE ĐỊCH: Húc thẳng nếu thông đường; nếu bị đồng đội chặn mặt thì tự động lách sang làn trống bên cạnh!
     void PlanRookCharge(TileData rook, TileData king)
     {
@@ -145,8 +147,8 @@ public class GridManager : MonoBehaviour
         if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
     }
 
-    // 2. MÃ ĐỊCH: Nhảy chữ L tới gần Vua Ta + Cảnh báo vòng tròn 8 ô xung quanh điểm đáp!
-    void PlanKnightAoEJump(TileData knight, TileData king)
+    // Hàm phụ trợ: Tìm ô nhảy chữ L trống gần Vua Ta nhất từ vị trí hiện tại của Mã
+    TileData FindBestKnightLandingTile(TileData knight, TileData king)
     {
         int[] lx = { -2, -2, -1, -1, 1, 1, 2, 2 };
         int[] ly = { -1, 1, -2, 2, -2, 2, -1, 1 };
@@ -158,42 +160,94 @@ public class GridManager : MonoBehaviour
         {
             int nx = knight.gridX + lx[i];
             int ny = knight.gridY + ly[i];
-            if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height && gridMatrix[nx, ny] != null)
             {
                 TileData candidate = gridMatrix[nx, ny].GetComponent<TileData>();
-                if (candidate.currentPiece == PieceType.None)
+                if (candidate != null && candidate.currentPiece == PieceType.None)
                 {
                     float dist = Vector2.Distance(new Vector2(nx, ny), new Vector2(king.gridX, king.gridY));
-                    if (dist < minDist) { minDist = dist; bestLanding = candidate; }
-                }
-            }
-        }
-
-        if (bestLanding != null)
-        {
-            EnemyActionPlan plan = new EnemyActionPlan { attackerTile = knight, pieceType = PieceType.Knight, destinationTile = bestLanding };
-            // Đánh dấu cảnh báo: Ô tâm điểm Mã đáp màu VÀNG, 8 ô nổ lan xung quanh màu ĐỎ CAM!
-            for (int ox = -1; ox <= 1; ox++)
-            {
-                for (int oy = -1; oy <= 1; oy++)
-                {
-                    int ax = bestLanding.gridX + ox;
-                    int ay = bestLanding.gridY + oy;
-                    if (ax >= 0 && ax < width && ay >= 0 && ay < height)
+                    if (dist < minDist)
                     {
-                        TileData aoeTile = gridMatrix[ax, ay].GetComponent<TileData>();
-                        plan.dangerTiles.Add(aoeTile);
-
-                        if (ox == 0 && oy == 0)
-                            aoeTile.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f)); // Màu Vàng nổi bật tại ô đáp!
-                        else
-                            aoeTile.SetDangerWarning(true); // Màu Đỏ Cam cho vùng nổ lan
+                        minDist = dist;
+                        bestLanding = candidate;
                     }
                 }
             }
+        }
+        return bestLanding;
+    }
+
+    // Hàm phụ trợ: Lấy danh sách 3 ô hình nón trước mặt Mã Địch hướng về phía Vua Ta
+    List<TileData> GetKnightFrontConeTiles(TileData landing, TileData king)
+    {
+        List<TileData> coneTiles = new List<TileData>();
+        int dirX = Mathf.Clamp(king.gridX - landing.gridX, -1, 1);
+        int dirY = Mathf.Clamp(king.gridY - landing.gridY, -1, 1);
+
+        // Nếu Mã đáp ngay sát trùng hướng, mặc định hướng xuống phía dưới
+        if (dirX == 0 && dirY == 0) dirY = -1;
+
+        List<Vector2Int> offsets = new List<Vector2Int>();
+        if (dirX == 0) // Hướng thẳng Dọc (Lên/Xuống) -> 3 ô phía trước mặt
+        {
+            offsets.Add(new Vector2Int(-1, dirY));
+            offsets.Add(new Vector2Int(0, dirY));
+            offsets.Add(new Vector2Int(1, dirY));
+        }
+        else if (dirY == 0) // Hướng thẳng Ngang (Trái/Phải) -> 3 ô phía trước mặt
+        {
+            offsets.Add(new Vector2Int(dirX, -1));
+            offsets.Add(new Vector2Int(dirX, 0));
+            offsets.Add(new Vector2Int(dirX, 1));
+        }
+        else // Hướng Chéo -> 1 ô chéo chính diện + 2 ô cánh kề bên tạo hình nón
+        {
+            offsets.Add(new Vector2Int(dirX, dirY));
+            offsets.Add(new Vector2Int(dirX, 0));
+            offsets.Add(new Vector2Int(0, dirY));
+        }
+
+        foreach (var off in offsets)
+        {
+            int ax = landing.gridX + off.x;
+            int ay = landing.gridY + off.y;
+            if (ax >= 0 && ax < width && ay >= 0 && ay < height && gridMatrix[ax, ay] != null)
+            {
+                coneTiles.Add(gridMatrix[ax, ay].GetComponent<TileData>());
+            }
+        }
+        return coneTiles;
+    }
+
+    // 2. MÃ ĐỊCH: Cảnh báo ô đáp màu Vàng + Hình nón 3 ô trước mặt màu Đỏ Cam
+    void PlanKnightAoEJump(TileData knight, TileData king)
+    {
+        TileData bestLanding = FindBestKnightLandingTile(knight, king);
+        if (bestLanding != null)
+        {
+            EnemyActionPlan plan = new EnemyActionPlan
+            {
+                attackerTile = knight,
+                pieceType = PieceType.Knight,
+                destinationTile = bestLanding
+            };
+
+            // Tô màu Vàng cho ô điểm đáp
+            plan.dangerTiles.Add(bestLanding);
+            bestLanding.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f));
+
+            // Tô màu Đỏ Cam cho hình nón 3 ô trước mặt hướng về Vua
+            List<TileData> coneTiles = GetKnightFrontConeTiles(bestLanding, king);
+            foreach (TileData t in coneTiles)
+            {
+                plan.dangerTiles.Add(t);
+                t.SetDangerWarning(true);
+            }
+
             currentEnemyPlans.Add(plan);
         }
     }
+
 
     // 3. TƯỢNG ĐỊCH (20 HP): Nếu cùng đường chéo thì bắn tia phép chéo tới Vua; nếu lệch thì lướt chéo tới điểm giao đường chéo!
     void PlanBishopZigzag(TileData bishop, TileData king)
@@ -280,6 +334,7 @@ public class GridManager : MonoBehaviour
 
         if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
     }
+
 
     void TraceBishopDiagonal(int startX, int startY, int dx, int dy, int maxSteps, EnemyActionPlan plan, bool isRepositioning)
     {
@@ -521,23 +576,40 @@ public class GridManager : MonoBehaviour
             }
             else if (plan.pieceType == PieceType.Knight)
             {
-                foreach (TileData t in plan.dangerTiles)
+                TileData king = FindPlayerKingTile();
+                TileData actualLanding = plan.destinationTile;
+
+                // Nắn lại điểm đáp chữ L theo vị trí mới nhất của Vua Ta ("Vùng lên thay")!
+                if (king != null)
                 {
-                    if (t.currentFaction == PieceFaction.Player)
-                    {
-                        t.TakeDamage(atkDamage);
-                    }
+                    TileData updatedLanding = FindBestKnightLandingTile(attacker, king);
+                    if (updatedLanding != null) actualLanding = updatedLanding;
                 }
 
-                if (plan.destinationTile != null && plan.destinationTile.currentPiece == PieceType.None)
+                if (actualLanding != null && actualLanding.currentPiece == PieceType.None)
                 {
                     int hp = attacker.currentPieceHP;
                     attacker.SetPiece(PieceType.None, PieceFaction.Neutral);
-                    plan.destinationTile.SetPiece(PieceType.Knight, PieceFaction.Enemy);
-                    plan.destinationTile.currentPieceHP = hp;
-                    plan.destinationTile.UpdateHealthVisual();
+                    actualLanding.SetPiece(PieceType.Knight, PieceFaction.Enemy);
+                    actualLanding.currentPieceHP = hp;
+                    actualLanding.UpdateHealthVisual();
+
+                    // Gây sát thương hình nón 3 ô trước mặt hướng về phía Vua Ta
+                    if (king != null)
+                    {
+                        List<TileData> hitCone = GetKnightFrontConeTiles(actualLanding, king);
+                        foreach (TileData t in hitCone)
+                        {
+                            if (t.currentFaction == PieceFaction.Player)
+                            {
+                                t.TakeDamage(atkDamage);
+                            }
+                        }
+                    }
                 }
             }
+
+
             else if (plan.pieceType == PieceType.Bishop)
             {
                 int bishopDmg = 6;
@@ -650,6 +722,7 @@ public class GridManager : MonoBehaviour
             if (selectedKingTile == clickedTile)
             {
                 ClearMoveHighlights();
+                PlanEnemyTelegraphs();
                 return;
             }
 
@@ -744,6 +817,7 @@ public class GridManager : MonoBehaviour
                 {
                     tile.SetHighlight(false, Color.white);
                 }
+                PlanEnemyTelegraphs();
             }
         }
     }
@@ -899,11 +973,16 @@ public class GridManager : MonoBehaviour
             targetTile.UpdateHealthVisual();
             savedPlayerKingHP = kingHp;
 
+            PlanEnemyTelegraphs();
             return true;
         }
 
         // CÁC HỆ CÒN LẠI (TỐT, TƯỢNG, XE): Bắt buộc phải nhắm trúng quân Địch
-        if (targetTile.currentFaction != PieceFaction.Enemy) return false;
+        if (targetTile.currentFaction != PieceFaction.Enemy)
+        {
+            PlanEnemyTelegraphs();
+            return false;
+        }
 
         // 2. HỆ XE (ROOK): Phân biệt giữa Pháo Xuyên Giáp (RookPiercing) và Pháo Đẩy Lùi thường
         if (card.cardSuit == CardSuit.Rook)
@@ -955,6 +1034,8 @@ public class GridManager : MonoBehaviour
                     targetTile.TakeDamage(2);
                 }
             }
+
+            PlanEnemyTelegraphs();
             return true;
         }
 
@@ -1353,6 +1434,64 @@ public class GridManager : MonoBehaviour
         }
     }
 
+    // Hiển thị mờ toàn bộ tầm hoạt động có thể nhảy/đi của quân đặc biệt
+    void ShowEnemyPotentialRange(TileData enemy)
+    {
+        Color faintWarning = new Color(0.85f, 0.45f, 0.2f, 0.45f); // Cam mờ báo tầm hoạt động
+
+        if (enemy.currentPiece == PieceType.Knight)
+        {
+            int[] lx = { -2, -2, -1, -1, 1, 1, 2, 2 };
+            int[] ly = { -1, 1, -2, 2, -2, 2, -1, 1 };
+            for (int i = 0; i < 8; i++)
+            {
+                int nx = enemy.gridX + lx[i];
+                int ny = enemy.gridY + ly[i];
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height && gridMatrix[nx, ny] != null)
+                {
+                    TileData t = gridMatrix[nx, ny].GetComponent<TileData>();
+                    if (t != null && t.currentPiece == PieceType.None)
+                        t.SetDangerWarning(true, faintWarning);
+                }
+            }
+        }
+        else if (enemy.currentPiece == PieceType.Bishop)
+        {
+            int[] dx = { -1, 1, -1, 1 };
+            int[] dy = { 1, 1, -1, -1 };
+            for (int d = 0; d < 4; d++)
+            {
+                for (int step = 1; step <= 2; step++)
+                {
+                    int nx = enemy.gridX + dx[d] * step;
+                    int ny = enemy.gridY + dy[d] * step;
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height || gridMatrix[nx, ny] == null) break;
+                    TileData t = gridMatrix[nx, ny].GetComponent<TileData>();
+                    if (t == null || t.currentPiece != PieceType.None) break;
+                    t.SetDangerWarning(true, faintWarning);
+                }
+            }
+        }
+        else if (enemy.currentPiece == PieceType.Rook)
+        {
+            int[] dx = { -1, 1, 0, 0 };
+            int[] dy = { 0, 0, -1, 1 };
+            for (int d = 0; d < 4; d++)
+            {
+                int cx = enemy.gridX + dx[d];
+                int cy = enemy.gridY + dy[d];
+                while (cx >= 0 && cx < width && cy >= 0 && cy < height && gridMatrix[cx, cy] != null)
+                {
+                    TileData t = gridMatrix[cx, cy].GetComponent<TileData>();
+                    if (t == null || t.currentFaction == PieceFaction.Enemy) break;
+                    t.SetDangerWarning(true, faintWarning);
+                    if (t.currentFaction == PieceFaction.Player) break;
+                    cx += dx[d];
+                    cy += dy[d];
+                }
+            }
+        }
+    }
 
 
 }
