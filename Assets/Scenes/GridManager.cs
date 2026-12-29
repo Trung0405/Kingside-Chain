@@ -22,6 +22,32 @@ public class GridManager : MonoBehaviour
     // CHÈN THÊM BIẾN NÀY VÀO TRONG CLASS GridManager
     private TileData selectedKingTile = null; // Lưu ô cờ đang chứa Vua Ta được chọn
 
+    [Header("Hình Ảnh Quân Cờ 2.5D (Kéo ảnh Sprite vào đây)")]
+    public Sprite playerKingSprite;
+    public Sprite enemyKingSprite;
+    public Sprite enemyPawnSprite;
+    public Sprite enemyKnightSprite;
+    public Sprite enemyBishopSprite;
+    public Sprite enemyRookSprite;
+
+    public Sprite GetPieceSprite(PieceType type, PieceFaction faction)
+    {
+        if (faction == PieceFaction.Player && type == PieceType.King) return playerKingSprite;
+        if (faction == PieceFaction.Enemy)
+        {
+            switch (type)
+            {
+                case PieceType.King: return enemyKingSprite;
+                case PieceType.Pawn: return enemyPawnSprite;
+                case PieceType.Knight: return enemyKnightSprite;
+                case PieceType.Bishop: return enemyBishopSprite;
+                case PieceType.Rook: return enemyRookSprite;
+            }
+        }
+        return null;
+    }
+
+
     public int CurrentRound
     {
         get => currentRound;

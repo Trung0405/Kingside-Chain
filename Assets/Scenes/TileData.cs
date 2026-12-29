@@ -259,11 +259,11 @@ public class TileData : MonoBehaviour
         }
     }
 
-    // 1. ĐẢM BẢO HÀM SetPiece GỌI SetupPieceHealth Ở CUỐI HÀM
     public void SetPiece(PieceType type, PieceFaction faction)
     {
         currentPiece = type;
         currentFaction = faction;
+        ClearAllStatuses();
 
         if (pieceVisualObject != null)
         {
@@ -273,48 +273,51 @@ public class TileData : MonoBehaviour
 
         if (type == PieceType.None || faction == PieceFaction.Neutral)
         {
-            SetupPieceHealth(type, faction); // Dọn sạch chữ HP khi ô trống
+            SetupPieceHealth(type, faction);
             if (tileRenderer == null) tileRenderer = GetComponent<SpriteRenderer>();
             if (tileRenderer != null) tileRenderer.color = originalColor;
+            gameObject.name = $"Empty_{gridX}_{gridY}";
             return;
         }
 
-        // Tạo khối trụ quân cờ tạm
-        pieceVisualObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        // 1. Tạo object gốc giữ nguyên tỉ lệ chuẩn (1, 1, 1)
+        GameObject pieceRoot = new GameObject($"{faction}_{type}_Visual");
+        pieceRoot.transform.SetParent(this.transform);
+        pieceRoot.transform.position = this.transform.position;
+        pieceRoot.transform.rotation = Quaternion.identity;
+        pieceRoot.transform.localScale = Vector3.one;
 
-        // Chỉnh kích thước khối trụ: Vua cao uy nghi (0.55f), Lính thường thấp gọn hơn (0.32f)
-        float pieceHeight = (type == PieceType.King) ? 0.55f : 0.32f;
-        float posY = (type == PieceType.King) ? 0.55f : 0.32f;
+        // 2. Dựng hình ảnh quân cờ 2.5D đứng thẳng hướng mặt về phía Camera
+        Sprite pieceSprite = (GridManager.Instance != null) ? GridManager.Instance.GetPieceSprite(type, faction) : null;
 
-        pieceVisualObject.transform.position = this.transform.position + new Vector3(0f, posY, 0f);
-        pieceVisualObject.transform.rotation = Quaternion.identity;
-        pieceVisualObject.transform.localScale = new Vector3(0.5f, pieceHeight, 0.5f);
-
-        pieceVisualObject.name = $"{faction}_{type}_Visual";
-        pieceVisualObject.transform.SetParent(this.transform);
-        pieceVisualObject.transform.position = this.transform.position + new Vector3(0f, 0.45f, 0f);
-        pieceVisualObject.transform.rotation = Quaternion.identity;
-        pieceVisualObject.transform.localScale = new Vector3(0.5f, 0.45f, 0.5f);
-
-        Destroy(pieceVisualObject.GetComponent<Collider>());
-
-        Renderer pieceRenderer = pieceVisualObject.GetComponent<Renderer>();
-        if (pieceRenderer != null)
+        if (pieceSprite != null)
         {
-            Color targetColor = (faction == PieceFaction.Player)
-                ? new Color(0.1f, 0.7f, 1f, 1f)
-                : new Color(0.9f, 0.15f, 0.15f, 1f);
+            GameObject spriteObj = new GameObject("PieceSprite25D", typeof(SpriteRenderer));
+            spriteObj.transform.SetParent(pieceRoot.transform);
+            spriteObj.transform.localPosition = new Vector3(0f, 0.38f, 0f);
+            spriteObj.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
 
-            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (unlitShader == null) unlitShader = Shader.Find("Unlit/Color");
-            if (unlitShader != null) pieceRenderer.material.shader = unlitShader;
+            SpriteRenderer sr = spriteObj.GetComponent<SpriteRenderer>();
+            sr.sprite = pieceSprite;
+            // Quân đứng hàng dưới (gridY nhỏ) luôn vẽ đè lên quân đứng hàng trên (gridY lớn)!
+            sr.sortingOrder = 50 - gridY;
 
-            if (pieceRenderer.material.HasProperty("_BaseColor"))
-                pieceRenderer.material.SetColor("_BaseColor", targetColor);
-            pieceRenderer.material.color = targetColor;
+            // Ám nhẹ sắc xanh cho Phe Ta và đỏ nhạt cho Phe Địch để phân biệt rõ ràng
+            sr.color = (faction == PieceFaction.Player)
+                ? new Color(0.85f, 0.95f, 1f, 1f)
+                : new Color(1f, 0.85f, 0.85f, 1f);
+
+            float maxBound = Mathf.Max(pieceSprite.bounds.size.x, pieceSprite.bounds.size.y);
+            if (maxBound > 0)
+            {
+                float targetScale = 0.85f / maxBound;
+                spriteObj.transform.localScale = new Vector3(targetScale, targetScale, 1f);
+            }
         }
 
-        // >>> GỌI HÀM SINH CHỮ MÁU NỔI TRÊN ĐỈNH ĐẦU QUÂN CỜ <<<
+        pieceVisualObject = pieceRoot;
+
+        // 3. Sinh chữ máu nổi trên đỉnh đầu quân cờ
         SetupPieceHealth(type, faction);
 
         if (tileRenderer == null) tileRenderer = GetComponent<SpriteRenderer>();
@@ -322,6 +325,7 @@ public class TileData : MonoBehaviour
 
         gameObject.name = $"{faction}_{type}_{gridX}_{gridY}";
     }
+
 
     public void SetupPieceHealth(PieceType type, PieceFaction faction)
     {
@@ -354,7 +358,7 @@ public class TileData : MonoBehaviour
             currentPieceHP = 10 + roundBonus;
 
         GameObject hpGo = new GameObject("PieceHPText", typeof(TextMeshPro));
-        hpGo.transform.position = this.transform.position + new Vector3(0f, 1.15f, 0f);
+        hpGo.transform.position = this.transform.position + new Vector3(0f, 1.15f, 0.5f);
         hpGo.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
         hpGo.transform.SetParent(this.transform, true);
 
@@ -364,6 +368,7 @@ public class TileData : MonoBehaviour
         pieceHpText.fontStyle = FontStyles.Bold;
         pieceHpText.color = Color.white;
 
+        MeshRenderer textRenderer = hpGo.GetComponent<MeshRenderer>();
         UpdateHealthVisual();
     }
 

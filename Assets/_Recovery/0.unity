@@ -3830,6 +3830,12 @@ MonoBehaviour:
   currentRound: 5
   maxPlayerKingHP: 30
   savedPlayerKingHP: 30
+  playerKingSprite: {fileID: -642125195079000611, guid: 326be4944a0f9284ea78f7780209ff7a, type: 3}
+  enemyKingSprite: {fileID: 5812936510164466748, guid: ad3dca919d63a28448ac94f104a541b8, type: 3}
+  enemyPawnSprite: {fileID: 7219136842242055025, guid: 393873cde8829c9459d3e063d1223bb6, type: 3}
+  enemyKnightSprite: {fileID: 4498544600597911442, guid: fb9df922ec47eea4884e18f18682cb96, type: 3}
+  enemyBishopSprite: {fileID: -1831962109728644111, guid: 916e367adcafff943b4be1b483378c09, type: 3}
+  enemyRookSprite: {fileID: 7971210855970789608, guid: 7873b4062a468d84283178200bd980e8, type: 3}
   height: 8
 --- !u!4 &849660299
 Transform:
