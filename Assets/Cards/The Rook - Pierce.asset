@@ -30,4 +30,6 @@ MonoBehaviour:
   evolvedBaseAttack: 0
   evolvedDescription: 
   rarity: 2
-  skillPattern: 6
+  skillPattern: 7
+  statusEffect: 0
+  statusValue: 0

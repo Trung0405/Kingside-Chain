@@ -169,6 +169,11 @@ public class GridManager : MonoBehaviour
                     TraceRookLine(rook.gridX, rook.gridY, (int)Mathf.Sign(diffX), 0, Mathf.Abs(diffX), plan);
             }
         }
+        if (plan.destinationTile != null && plan.destinationTile != king)
+        {
+            plan.destinationTile.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f)); // Tô Vàng điểm dừng của Xe
+            ShowPreviewAttackFromLanding(plan.destinationTile, king, PieceType.Rook);    // Chiếu vệt Đỏ hướng húc tiếp theo!
+        }
 
         if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
     }
@@ -203,49 +208,48 @@ public class GridManager : MonoBehaviour
         return bestLanding;
     }
 
-    // Hàm phụ trợ: Lấy danh sách 3 ô hình nón trước mặt Mã Địch hướng về phía Vua Ta
-    List<TileData> GetKnightFrontConeTiles(TileData landing, TileData king)
+        // Lấy đúng 3 ô trước mặt ô Vàng theo HƯỚNG NHẢY CHỮ L của con Mã (Trái / Phải / Lên / Xuống)!
+    List<TileData> GetKnightFront3Tiles(TileData knightOrigin, TileData yellowLanding)
     {
-        List<TileData> coneTiles = new List<TileData>();
-        int dirX = Mathf.Clamp(king.gridX - landing.gridX, -1, 1);
-        int dirY = Mathf.Clamp(king.gridY - landing.gridY, -1, 1);
+        List<TileData> redTiles = new List<TileData>();
 
-        // Nếu Mã đáp ngay sát trùng hướng, mặc định hướng xuống phía dưới
-        if (dirX == 0 && dirY == 0) dirY = -1;
+        int jumpX = yellowLanding.gridX - knightOrigin.gridX; // -2, -1, +1, hoặc +2
+        int jumpY = yellowLanding.gridY - knightOrigin.gridY; // -2, -1, +1, hoặc +2
 
-        List<Vector2Int> offsets = new List<Vector2Int>();
-        if (dirX == 0) // Hướng thẳng Dọc (Lên/Xuống) -> 3 ô phía trước mặt
+        if (Mathf.Abs(jumpX) > Mathf.Abs(jumpY))
         {
-            offsets.Add(new Vector2Int(-1, dirY));
-            offsets.Add(new Vector2Int(0, dirY));
-            offsets.Add(new Vector2Int(1, dirY));
-        }
-        else if (dirY == 0) // Hướng thẳng Ngang (Trái/Phải) -> 3 ô phía trước mặt
-        {
-            offsets.Add(new Vector2Int(dirX, -1));
-            offsets.Add(new Vector2Int(dirX, 0));
-            offsets.Add(new Vector2Int(dirX, 1));
-        }
-        else // Hướng Chéo -> 1 ô chéo chính diện + 2 ô cánh kề bên tạo hình nón
-        {
-            offsets.Add(new Vector2Int(dirX, dirY));
-            offsets.Add(new Vector2Int(dirX, 0));
-            offsets.Add(new Vector2Int(0, dirY));
-        }
-
-        foreach (var off in offsets)
-        {
-            int ax = landing.gridX + off.x;
-            int ay = landing.gridY + off.y;
-            if (ax >= 0 && ax < width && ay >= 0 && ay < height && gridMatrix[ax, ay] != null)
+            // Mã nhảy ngang (Trái -2 hoặc Phải +2) -> Chém 3 ô cột dọc ngay trước hướng nhảy!
+            int dirX = (jumpX > 0) ? 1 : -1;
+            for (int oy = -1; oy <= 1; oy++)
             {
-                coneTiles.Add(gridMatrix[ax, ay].GetComponent<TileData>());
+                int ax = yellowLanding.gridX + dirX;
+                int ay = yellowLanding.gridY + oy;
+                if (ax >= 0 && ax < width && ay >= 0 && ay < height && gridMatrix[ax, ay] != null)
+                {
+                    redTiles.Add(gridMatrix[ax, ay].GetComponent<TileData>());
+                }
             }
         }
-        return coneTiles;
+        else
+        {
+            // Mã nhảy dọc (Xuống -2 hoặc Lên +2) -> Chém 3 ô hàng ngang ngay trước hướng nhảy!
+            int dirY = (jumpY > 0) ? 1 : -1;
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                int ax = yellowLanding.gridX + ox;
+                int ay = yellowLanding.gridY + dirY;
+                if (ax >= 0 && ax < width && ay >= 0 && ay < height && gridMatrix[ax, ay] != null)
+                {
+                    redTiles.Add(gridMatrix[ax, ay].GetComponent<TileData>());
+                }
+            }
+        }
+
+        return redTiles;
     }
 
-    // 2. MÃ ĐỊCH: Cảnh báo ô đáp màu Vàng + Hình nón 3 ô trước mặt màu Đỏ Cam
+
+    // 2. MÃ ĐỊCH: Hiển thị Ô Vàng (điểm đáp gần Vua nhất) + 5 Ô Đỏ hình chữ U xoay theo ô Vàng!
     void PlanKnightAoEJump(TileData knight, TileData king)
     {
         TileData bestLanding = FindBestKnightLandingTile(knight, king);
@@ -258,13 +262,13 @@ public class GridManager : MonoBehaviour
                 destinationTile = bestLanding
             };
 
-            // Tô màu Vàng cho ô điểm đáp
+            // 1. Tô màu Vàng rực cho điểm đáp
             plan.dangerTiles.Add(bestLanding);
             bestLanding.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f));
 
-            // Tô màu Đỏ Cam cho hình nón 3 ô trước mặt hướng về Vua
-            List<TileData> coneTiles = GetKnightFrontConeTiles(bestLanding, king);
-            foreach (TileData t in coneTiles)
+            // 2. Tô màu Đỏ Cam cho đúng 5 ô bao quanh ô Vàng hướng về phía Vua Ta!
+            List<TileData> redTiles = GetKnightFront3Tiles(knight, bestLanding);
+            foreach (TileData t in redTiles)
             {
                 plan.dangerTiles.Add(t);
                 t.SetDangerWarning(true);
@@ -273,6 +277,7 @@ public class GridManager : MonoBehaviour
             currentEnemyPlans.Add(plan);
         }
     }
+
 
 
     // 3. TƯỢNG ĐỊCH (20 HP): Nếu cùng đường chéo thì bắn tia phép chéo tới Vua; nếu lệch thì lướt chéo tới điểm giao đường chéo!
@@ -338,10 +343,10 @@ public class GridManager : MonoBehaviour
 
                 // Độ lệch so với đường chéo của Vua (0 = thẳng chéo tuyệt đối, 1 = lệch 1 ô sát đường chéo)
                 int diagOffset = Mathf.Abs(Mathf.Abs(king.gridX - nx) - Mathf.Abs(king.gridY - ny));
+                // Ưu tiên chọn ô đáp tiến gần Vua Ta nhất (và ưu tiên sải bước dài 2 ô thay vì thụt lùi về 1 ô!)
                 float distToKing = Vector2.Distance(new Vector2(nx, ny), new Vector2(king.gridX, king.gridY));
+                float score = -distToKing * 10f + step * 2f;
 
-                // Ưu tiên ô thẳng chéo (diagOffset == 0), nếu khác màu ô thì ưu tiên ô áp sát sát đường chéo (diagOffset == 1) ở tầm gần (1.5 - 2.5 ô)
-                float score = -(diagOffset * 50f) - Mathf.Abs(distToKing - 2f);
 
                 if (score > bestScore)
                 {
@@ -356,6 +361,12 @@ public class GridManager : MonoBehaviour
         if (bestSteps > 0)
         {
             TraceBishopDiagonal(bishop.gridX, bishop.gridY, bestDirX, bestDirY, bestSteps, plan, true);
+        }
+
+        if (plan.destinationTile != null && plan.destinationTile != king)
+        {
+            plan.destinationTile.SetDangerWarning(true, new Color(1f, 0.85f, 0.1f, 1f)); // Tô Vàng điểm đáp của Tượng
+            ShowPreviewAttackFromLanding(plan.destinationTile, king, PieceType.Bishop);  // Chiếu vệt Đỏ tia phép tiếp theo!
         }
 
         if (plan.dangerTiles.Count > 0) currentEnemyPlans.Add(plan);
@@ -623,7 +634,7 @@ public class GridManager : MonoBehaviour
                     // Gây sát thương hình nón 3 ô trước mặt hướng về phía Vua Ta
                     if (king != null)
                     {
-                        List<TileData> hitCone = GetKnightFrontConeTiles(actualLanding, king);
+                        List<TileData> hitCone = GetKnightFront3Tiles(king, actualLanding);
                         foreach (TileData t in hitCone)
                         {
                             if (t.currentFaction == PieceFaction.Player)
@@ -634,7 +645,6 @@ public class GridManager : MonoBehaviour
                     }
                 }
             }
-
 
             else if (plan.pieceType == PieceType.Bishop)
             {
@@ -1518,6 +1528,78 @@ public class GridManager : MonoBehaviour
             }
         }
     }
+
+    // Hàm phụ trợ: Vẽ trước tia Đỏ Cam cảnh báo hướng tấn công tiếp theo từ ô điểm đáp (Ô Vàng) của Xe & Tượng!
+    void ShowPreviewAttackFromLanding(TileData landingTile, TileData king, PieceType pieceType)
+    {
+        if (landingTile == null || king == null) return;
+
+        if (pieceType == PieceType.Rook)
+        {
+            // Từ ô Vàng điểm dừng của Xe, chiếu trước đường thẳng nhắm vào Vua Ta
+            if (landingTile.gridX == king.gridX || landingTile.gridY == king.gridY)
+            {
+                int dx = (landingTile.gridX == king.gridX) ? 0 : (int)Mathf.Sign(king.gridX - landingTile.gridX);
+                int dy = (landingTile.gridY == king.gridY) ? 0 : (int)Mathf.Sign(king.gridY - landingTile.gridY);
+                int cx = landingTile.gridX + dx;
+                int cy = landingTile.gridY + dy;
+
+                while (cx >= 0 && cx < width && cy >= 0 && cy < height && gridMatrix[cx, cy] != null)
+                {
+                    TileData t = gridMatrix[cx, cy].GetComponent<TileData>();
+                    if (t == null || t.currentFaction == PieceFaction.Enemy) break;
+                    t.SetDangerWarning(true); // Tô Đỏ Cam cảnh báo đường húc!
+                    if (t.currentFaction == PieceFaction.Player) break;
+                    cx += dx;
+                    cy += dy;
+                }
+            }
+        }
+
+        else if (pieceType == PieceType.Bishop)
+        {
+            int diffX = king.gridX - landingTile.gridX;
+            int diffY = king.gridY - landingTile.gridY;
+
+            // 1. Nếu từ ô Vàng đã thẳng đường chéo với Vua -> Chiếu tia phép Đỏ Cam thẳng tới Vua!
+            if (Mathf.Abs(diffX) == Mathf.Abs(diffY) && diffX != 0)
+            {
+                int dx = (int)Mathf.Sign(diffX);
+                int dy = (int)Mathf.Sign(diffY);
+                int cx = landingTile.gridX + dx;
+                int cy = landingTile.gridY + dy;
+
+                while (cx >= 0 && cx < width && cy >= 0 && cy < height && gridMatrix[cx, cy] != null)
+                {
+                    TileData t = gridMatrix[cx, cy].GetComponent<TileData>();
+                    if (t == null || t.currentFaction == PieceFaction.Enemy) break;
+                    t.SetDangerWarning(true);
+                    if (t.currentFaction == PieceFaction.Player) break;
+                    cx += dx;
+                    cy += dy;
+                }
+            }
+            else
+            {
+                // 2. Khi lướt Zigzag tới ô Vàng -> Hiện cảnh báo 4 ô đỏ dấu cộng (+) xung quanh ô Vàng!
+                int[] tx = { -1, 1, 0, 0 };
+                int[] ty = { 0, 0, -1, 1 };
+                for (int i = 0; i < 4; i++)
+                {
+                    int ax = landingTile.gridX + tx[i];
+                    int ay = landingTile.gridY + ty[i];
+                    if (ax >= 0 && ax < width && ay >= 0 && ay < height && gridMatrix[ax, ay] != null)
+                    {
+                        gridMatrix[ax, ay].GetComponent<TileData>().SetDangerWarning(true);
+                    }
+                }
+            }
+        }
+
+
+    }
+
+
 
 
 }
