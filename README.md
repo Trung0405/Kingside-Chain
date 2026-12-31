@@ -38,7 +38,7 @@ Kingside Chain blends the spatial strategy of Chess with the dynamic progression
 
 1. Clone this repository:bash
 git clone https://github.com/Trung0405/Kingside-Chain.git
-Hãy thận trọng khi sử dụng mã.
+Please used the links with care.
 2. Open the project in Unity 6 (or Unity 2022.3+ LTS).
 3. Open the main gameplay scene in Assets/Scenes/ and press Play.
 
