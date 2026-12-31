@@ -6223,6 +6223,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e61d0fedd5a9c554386df58f93d0eeeb, type: 2}
   - {fileID: 11400000, guid: 2ed37f6e50bb7a042845b6e4bab4b097, type: 2}
   - {fileID: 11400000, guid: f288fa4f37ff9444899ef5ac36c4cdc8, type: 2}
+  - {fileID: 11400000, guid: de2570ec4486897488bbf0e558c941f3, type: 2}
+  - {fileID: 11400000, guid: 7594f60b472cca64abf0191a9e188a00, type: 2}
+  - {fileID: 11400000, guid: 684666b3743789d4e9b4956b4e36848d, type: 2}
+  - {fileID: 11400000, guid: 29393bb0d4fa8374f998862fccd07c53, type: 2}
+  - {fileID: 11400000, guid: fbdebf7ee0253a9428e6b4ef5a212724, type: 2}
   startingHandSize: 5
   normalTurnHandSize: 1
   drawPileCountText: {fileID: 1523645339}
