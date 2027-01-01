@@ -29,6 +29,7 @@ public class GridManager : MonoBehaviour
     public Sprite enemyKnightSprite;
     public Sprite enemyBishopSprite;
     public Sprite enemyRookSprite;
+    private GameObject arenaContainer;
 
     public Sprite GetPieceSprite(PieceType type, PieceFaction faction)
     {
@@ -545,6 +546,7 @@ public class GridManager : MonoBehaviour
 
         // 4. BẬT CẢNH BÁO ĐƯỜNG ĐI CỦA CÁC QUÂN ĐẶC BIỆT (XE, MÃ, TƯỢNG)
         PlanEnemyTelegraphs();
+        BuildRoyalArenaFrame();
     }
 
     // Kiểm tra xem quân cờ tại ô này có phải quân đặc biệt (Xe/Mã/Tượng) đã lên kế hoạch cảnh báo chưa
@@ -1595,12 +1597,135 @@ public class GridManager : MonoBehaviour
                 }
             }
         }
+    }
 
+    void BuildRoyalArenaFrame()
+    {
+        if (arenaContainer != null) Destroy(arenaContainer);
+        if (gridMatrix == null || gridMatrix[0, 0] == null || gridMatrix[width - 1, height - 1] == null) return;
+
+        arenaContainer = new GameObject("RoyalArenaEnvironment");
+
+        // Lấy chính xác tọa độ thực tế từ 2 ô góc đối diện của bàn cờ!
+        Vector3 bottomLeft = gridMatrix[0, 0].transform.position;
+        Vector3 topRight = gridMatrix[width - 1, height - 1].transform.position;
+
+        float minX = bottomLeft.x - cellSize * 0.5f;
+        float maxX = topRight.x + cellSize * 0.5f;
+        float minZ = bottomLeft.z - cellSize * 0.5f;
+        float maxZ = topRight.z + cellSize * 0.5f;
+
+        float boardWidth = maxX - minX;
+        float boardHeight = maxZ - minZ;
+        float centerX = (minX + maxX) * 0.5f;
+        float centerZ = (minZ + maxZ) * 0.5f;
+
+        // 1. Thảm sàn đấu Đá Đen Hoàng Gia trải rộng kín màn hình
+        GameObject mat = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        mat.name = "ObsidianBattleMat";
+        mat.transform.SetParent(arenaContainer.transform);
+        mat.transform.position = new Vector3(centerX, -0.4f, centerZ);
+        mat.transform.localScale = new Vector3(boardWidth + 30f, 0.1f, boardHeight + 24f);
+        Destroy(mat.GetComponent<Collider>());
+        ApplyUnlitColor(mat, new Color(0.067f, 0.082f, 0.122f, 1f), -20); // Đá Đen (#11151F)
+
+        // 2. Bệ lót viền trong màu Xám Đá Tối
+        GameObject innerBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        innerBase.name = "InnerStoneBase";
+        innerBase.transform.SetParent(arenaContainer.transform);
+        innerBase.transform.position = new Vector3(centerX, -0.25f, centerZ);
+        innerBase.transform.localScale = new Vector3(boardWidth + 0.65f, 0.08f, boardHeight + 0.65f);
+        Destroy(innerBase.GetComponent<Collider>());
+        ApplyUnlitColor(innerBase, new Color(0.118f, 0.145f, 0.212f, 1f), -15);
+
+        // 3. Bốn thanh viền Vàng Kim Hoàng Gia (#FACC15) ôm khít 4 mép bàn cờ!
+        Color royalGold = new Color(0.98f, 0.80f, 0.08f, 1f);
+        float borderThickness = 0.22f;
+        float borderHeight = 0.08f;
+
+        CreateBorderBar("GoldBorder_Top", new Vector3(centerX, -0.15f, maxZ + borderThickness * 0.5f), new Vector3(boardWidth + borderThickness * 2f, borderHeight, borderThickness), royalGold);
+        CreateBorderBar("GoldBorder_Bottom", new Vector3(centerX, -0.15f, minZ - borderThickness * 0.5f), new Vector3(boardWidth + borderThickness * 2f, borderHeight, borderThickness), royalGold);
+        CreateBorderBar("GoldBorder_Left", new Vector3(minX - borderThickness * 0.5f, -0.15f, centerZ), new Vector3(borderThickness, borderHeight, boardHeight), royalGold);
+        CreateBorderBar("GoldBorder_Right", new Vector3(maxX + borderThickness * 0.5f, -0.15f, centerZ), new Vector3(borderThickness, borderHeight, boardHeight), royalGold);
+
+        // 4. Đường chỉ Vàng Kim mảnh chạy viền ngoài (tạo khung thảm đấu trường 2 lớp chuẩn Yu-Gi-Oh!)
+        Color dimGold = new Color(0.75f, 0.58f, 0.12f, 1f);
+        float outerPad = 0.9f;
+        float thinLine = 0.07f;
+
+        CreateBorderBar("OuterTrim_Top", new Vector3(centerX, -0.2f, maxZ + outerPad), new Vector3(boardWidth + outerPad * 2f, 0.05f, thinLine), dimGold);
+        CreateBorderBar("OuterTrim_Bottom", new Vector3(centerX, -0.2f, minZ - outerPad), new Vector3(boardWidth + outerPad * 2f, 0.05f, thinLine), dimGold);
+        CreateBorderBar("OuterTrim_Left", new Vector3(minX - outerPad, -0.2f, centerZ), new Vector3(thinLine, 0.05f, boardHeight + outerPad * 2f), dimGold);
+        CreateBorderBar("OuterTrim_Right", new Vector3(maxX + outerPad, -0.2f, centerZ), new Vector3(thinLine, 0.05f, boardHeight + outerPad * 2f), dimGold);
+
+        // 5. Dựng hàng trụ đá & ngọn lửa/ngọc sáng dọc 2 bên cánh đấu trường!
+        int pillarCount = Mathf.Max(3, height / 2 + 1);
+        for (int i = 0; i < pillarCount; i++)
+        {
+            float t = (pillarCount == 1) ? 0.5f : (float)i / (pillarCount - 1);
+            float pz = Mathf.Lerp(minZ - 0.5f, maxZ + 0.5f, t);
+
+            // Trụ bên Trái & bên Phải cách mép bàn cờ 2.2 đơn vị
+            SpawnArenaPillar(new Vector3(minX - 2.2f, 0f, pz), i == 0 || i == pillarCount - 1);
+            SpawnArenaPillar(new Vector3(maxX + 2.2f, 0f, pz), i == 0 || i == pillarCount - 1);
+        }
 
     }
 
+    void CreateBorderBar(string barName, Vector3 pos, Vector3 scale, Color color)
+    {
+        GameObject bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bar.name = barName;
+        bar.transform.SetParent(arenaContainer.transform);
+        bar.transform.position = pos;
+        bar.transform.localScale = scale;
+        Destroy(bar.GetComponent<Collider>());
+        ApplyUnlitColor(bar, color, -10);
+    }
 
+    void ApplyUnlitColor(GameObject obj, Color col, int sortOrder = -10)
+    {
+        Renderer r = obj.GetComponent<Renderer>();
+        if (r == null) return;
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh != null) r.material.shader = sh;
+        r.material.color = col;
+        r.sortingOrder = sortOrder; // Luôn nằm dưới mặt bàn cờ (sortingOrder = 0), không bao giờ che ô cờ!
+    }
 
+    void SpawnArenaPillar(Vector3 basePos, bool isCornerMajor)
+    {
+        float pHeight = isCornerMajor ? 1.1f : 0.75f;
+        float pWidth = isCornerMajor ? 0.55f : 0.42f;
+
+        // Thân trụ đá đen
+        GameObject pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pillar.name = "ArenaPillar";
+        pillar.transform.SetParent(arenaContainer.transform);
+        pillar.transform.position = new Vector3(basePos.x, pHeight * 0.5f - 0.3f, basePos.z);
+        pillar.transform.localScale = new Vector3(pWidth, pHeight, pWidth);
+        Destroy(pillar.GetComponent<Collider>());
+        ApplyUnlitColor(pillar, new Color(0.16f, 0.20f, 0.29f, 1f), -5);
+
+        // Viền mũ trụ màu Vàng Kim
+        GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cap.name = "PillarGoldCap";
+        cap.transform.SetParent(arenaContainer.transform);
+        cap.transform.position = new Vector3(basePos.x, pHeight - 0.25f, basePos.z);
+        cap.transform.localScale = new Vector3(pWidth + 0.14f, 0.12f, pWidth + 0.14f);
+        Destroy(cap.GetComponent<Collider>());
+        ApplyUnlitColor(cap, new Color(0.98f, 0.80f, 0.08f, 1f), -4);
+
+        // Quả cầu lửa / pha lê phát sáng trên đỉnh trụ
+        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        orb.name = "PillarCrystalOrb";
+        orb.transform.SetParent(arenaContainer.transform);
+        orb.transform.position = new Vector3(basePos.x, pHeight - 0.02f, basePos.z);
+        orb.transform.localScale = Vector3.one * (isCornerMajor ? 0.34f : 0.24f);
+        Destroy(orb.GetComponent<Collider>());
+        Color orbColor = isCornerMajor ? new Color(1f, 0.45f, 0.1f, 1f) : new Color(0.2f, 0.8f, 1f, 1f);
+        ApplyUnlitColor(orb, orbColor, -3);
+    }
 
 }
 
